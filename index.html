@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Naturik Pulse</title>
+<meta name="claude:search" content="A multi-screen prototype of a family health and breakfast subscription app for a healthy breakfast brand. Families see each member's wearable data, health conditions and allergies (WHOOP, Google Health, Fitbit, phone steps), protein targets with the calculation shown, meal logs, a weekly breakfast planner, pantry run-out forecasts, subscription management, challenges, alerts and a coach. A second console shows the brand's demand forecast, data pipeline and consent ledger. Similar to a family fitness tracker combined with a meal-subscription app and an operations dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, premium, trustworthy — a health product families let into their kitchen
+   IDEA: the family's morning kitchen board, with a back-office view for the brand
+   PICTURE: family rail of rings; each view leads with its working tool
+   COLOUR and TYPE: deep millet-green ground, white panels, saffron accent; Plus Jakarta Sans + Inter
+   LAYOUT: top bar (mode switch, sync, alerts), side navigation, view canvas, live data log */
+:root{color-scheme:light dark;
+--bg:light-dark(#f3f1ec,#0d1614);--panel:light-dark(#ffffff,#15211e);--ink:light-dark(#14201d,#e9efe9);--mute:light-dark(#5d6b66,#9fb0aa);
+--deep:#0f3b33;--deep2:#174b41;--acc:#e3a13a;--good:#2f9e6e;--warn:#d9902b;--bad:#c9543f;--line:light-dark(#e2e0d8,#25332f);--soft:light-dark(#eef3ef,#1b2a26);--tint:light-dark(#fbf1de,#2a2414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Plus Jakarta Sans",Inter,system-ui,sans-serif;margin:0;line-height:1.15;text-wrap:balance}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--deep);color:#eef4ef;position:sticky;top:0;z-index:20}
+.top .in{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:12px max(2.5vw,14px)}
+.brand{display:flex;gap:10px;align-items:center}
+.logo{width:38px;height:38px;border-radius:11px;background:var(--acc);display:grid;place-items:center;color:var(--deep);font:800 17px "Plus Jakarta Sans",sans-serif}
+.brand small{display:block;color:#b9cdc5;font-size:12.5px}
+.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:11px;padding:3px}
+.seg button{border:0;background:none;color:#cfe0d9;padding:8px 14px;border-radius:9px;min-height:40px;font-weight:600}
+.seg button[aria-pressed=true]{background:#eef4ef;color:var(--deep)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.09);font-size:12.5px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#6fd3a0;flex:none}
+.btn{border:0;border-radius:10px;padding:9px 15px;min-height:42px;background:var(--acc);color:#1d1606;font-weight:600}
+.btn.sec{background:var(--soft);color:var(--ink)}
+.btn.line{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.bell{position:relative;background:rgba(255,255,255,.1);color:#eef4ef}
+.bell b{position:absolute;top:-4px;right:-4px;background:var(--bad);color:#fff;border-radius:99px;font-size:11px;padding:1px 6px}
+.spin{animation:sp 1s linear infinite;display:inline-block}@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div class="app">
+<header class="top"><div class="in">
+  <div class="brand"><div class="logo">N</div><div><h2 style="font-size:18px">Naturik Pulse</h2><small>Family nutrition and movement · prototype</small></div></div>
+  <div class="seg" role="group" aria-label="App mode"><button id="m-fam" aria-pressed="true">Family app</button><button id="m-hq" aria-pressed="false">Naturik HQ console</button></div>
+  <span id="chips" class="tools"></span><div class="tools acts"><button class="btn" id="sync">↻ Sync now</button><button class="btn bell" id="bell" aria-label="Alerts">Alerts <b id="bellN">0</b></button></div>
+</div></header>
+
+<style>
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);gap:0;min-height:calc(100vh - 66px)}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:16px 10px;position:sticky;top:66px;height:calc(100vh - 66px);overflow:auto}
+.side button{display:flex;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;min-height:42px;color:var(--mute);font-weight:600;gap:10px;align-items:center}
+.side button[aria-current=true]{background:var(--soft);color:var(--ink)}
+.side button i{width:22px;height:22px;border-radius:7px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--deep);flex:none}
+.side button[aria-current=true] i{background:var(--deep);color:#fff}
+.side h4{font-size:11.5px;color:var(--mute);font-weight:600;margin:14px 12px 6px}
+.canvas{padding:22px max(2.5vw,16px) 40px}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;display:flex;overflow-x:auto;padding:8px;gap:4px;border-right:0;border-bottom:1px solid var(--line)}.side h4{display:none}.side button{width:auto;white-space:nowrap;flex:none}}
+.vh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end;margin-bottom:16px}
+.vh h1{font-size:clamp(24px,2.6vw,34px)}
+.vh p{margin:4px 0 0;color:var(--mute);max-width:72ch}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px}
+.dk{background:var(--deep);color:#eef4ef;border-color:var(--deep)}.dk .k{color:#b9cdc5}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+@media(max-width:1100px){.s2{grid-column:span 4}.s3{grid-column:span 6}.s4,.s5,.s7,.s8{grid-column:span 12}.s6{grid-column:span 12}}
+@media(max-width:560px){.s2,.s3{grid-column:span 12}#chips{display:none}.top .in{padding:10px 12px}.brand small{display:none}}
+h3{font-size:16.5px;margin-bottom:10px}
+.k{font-size:13px;color:var(--mute)}
+.big{font:700 clamp(24px,2.6vw,32px) "Plus Jakarta Sans",sans-serif;line-height:1.1;margin:2px 0}
+.bar{height:9px;background:var(--soft);border-radius:99px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;border-radius:99px;background:var(--good)}
+.dk .bar{background:rgba(255,255,255,.12)}
+.fig{position:relative;min-height:230px}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;background:var(--soft);white-space:nowrap}
+.g{color:var(--good)}.y{color:var(--warn)}.r{color:var(--bad)}
+.tag{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:6px;background:var(--tint);color:light-dark(#7a4c06,#f0c779);margin-left:6px;white-space:nowrap}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13.5px;vertical-align:middle}th{color:var(--mute);font-weight:600;font-size:12.5px}
+td.n,th.n{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+select,input[type=number],input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:42px;font-size:15px}
+.mrail{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:16px}
+.mrail button{display:flex;gap:8px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:5px 14px 5px 5px;min-height:44px;white-space:nowrap;flex:none}
+.mrail button[aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;flex:none}
+.legend span{margin-right:14px;font-size:12.5px;color:var(--mute);white-space:nowrap}.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.sample{font-size:12px;color:var(--mute);margin:10px 0 0}
+</style>
+<main class="canvas" id="view"></main>
+
+<style>
+.log{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.12);z-index:30;font-size:12.5px}
+.log summary{padding:10px 14px;cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+.log ul{list-style:none;margin:0;padding:0 14px 10px;max-height:220px;overflow:auto}
+.log li{padding:6px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:44px 1fr;gap:8px}
+.log time{color:var(--mute)}
+.modal{position:fixed;inset:0;background:rgba(10,20,18,.55);display:none;place-items:center;z-index:50;padding:16px}
+.modal.on{display:grid}
+.mbox{background:var(--panel);border-radius:18px;max-width:520px;width:100%;padding:22px;max-height:90vh;overflow:auto}
+.check{display:flex;gap:10px;align-items:flex-start;padding:8px 0}.check input{width:20px;height:20px;accent-color:var(--deep);margin-top:2px}
+.drawer{position:fixed;top:66px;right:0;width:min(400px,100vw);height:calc(100vh - 66px);background:var(--panel);border-left:1px solid var(--line);z-index:40;transform:translateX(105%);transition:transform .25s;overflow:auto;padding:18px}
+.drawer.on{transform:none}
+</style>
+<details class="log" id="logbox"><summary>Live data flow <span class="k" id="logn"></span></summary><ul id="log"></ul></details>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
+<nav class="tabs" id="tabs" aria-label="Main"></nav>
+<div class="sheet" id="sheet"><nav class="side" id="side" aria-label="Sections"></nav></div>
+<aside class="drawer" id="drawer" aria-label="Alerts"></aside>
+</div>
+
+<style id="mobile">
+/* ---- mobile app layout ---- */
+html,body{height:100%;overflow:hidden}
+body{background:light-dark(#d9d6ce,#050908);display:flex;justify-content:center;align-items:center;-webkit-tap-highlight-color:transparent}
+.app{position:relative;display:flex;flex-direction:column;width:100%;max-width:430px;height:100vh;height:100dvh;background:var(--bg);overflow:hidden}
+@media(min-width:500px) and (min-height:700px){.app{height:min(900px,calc(100dvh - 32px));border-radius:34px;border:8px solid #0a1512;box-shadow:0 20px 50px rgba(0,0,0,.25)}}
+.top{position:relative;top:auto;flex:none}
+.top .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+.brand{grid-column:1;grid-row:1}.brand small{display:block;font-size:11px;line-height:1.3}.logo{width:34px;height:34px;flex:none}
+.tools{flex-wrap:nowrap}
+.acts{grid-column:2;grid-row:1;gap:6px}
+.acts .btn{padding:6px 10px;font-size:12.5px;white-space:nowrap}
+.seg{grid-column:1/-1;display:flex}.seg button{flex:1;min-height:36px;padding:6px;font-size:13px}
+#chips{grid-column:1/-1;display:flex;overflow-x:auto;scrollbar-width:none}.chip{font-size:11.5px;padding:4px 9px;flex:none}
+.canvas{flex:1;overflow-y:auto;overflow-x:hidden;padding:14px 12px 24px;overscroll-behavior:contain}
+.vh{align-items:flex-start;flex-direction:column;gap:8px;margin-bottom:12px}.vh h1{font-size:22px}.vh p{font-size:13.5px}
+.grid{gap:10px}.grid>*{grid-column:span 12}.grid>.s3{grid-column:span 6}
+.card{padding:14px;border-radius:14px}.big{font-size:24px}
+button.card{color:inherit}button.card.dk{color:#eef4ef}
+.mrail{scrollbar-width:none;margin-bottom:12px}
+.row .btn{flex:none}
+select,input[type=number],input[type=text]{font-size:16px;max-width:100%}
+#addMeal>*{flex:1 1 100%}#hForm>*{flex:1 1 100%}#ask input{width:0}
+/* tables shown as stacked cards */
+table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
+table.cards tr.hd{display:none}
+table.cards tr{border:1px solid var(--line);border-radius:12px;padding:4px 10px;margin-bottom:8px}
+table.cards td{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right;border-bottom:1px solid var(--line);padding:7px 0;white-space:normal}
+table.cards td:last-child{border-bottom:0}
+table.cards td:empty{display:none}
+table.cards td[data-label]::before{content:attr(data-label);color:var(--mute);font-size:12px;font-weight:600;text-align:left;flex:none;max-width:45%}
+table.cards td:first-child{justify-content:flex-start;text-align:left;flex-wrap:wrap;column-gap:8px}
+table.cards td>.cell{min-width:0}
+table.cards .pill{white-space:normal}
+table.cards select{min-width:170px!important;font-size:14px!important}
+/* wide grids: swipe sideways, first column stays */
+table.wide th,table.wide td{padding:7px 5px;font-size:12.5px}
+table.wide th:first-child,table.wide td:first-child{position:sticky;left:0;background:var(--panel);z-index:1}
+table.map{min-width:0!important;table-layout:fixed}
+table.map th{font-size:10.5px;padding:6px 1px;overflow:hidden}
+table.map th:first-child{width:34%}
+table.map td{padding:2px 1px!important}table.map td:first-child{font-size:12px!important;padding-right:4px!important}
+table.map button{padding:0}table.map .tag{display:table;margin:2px 0 0;font-size:10px}
+/* live data log, alerts, dialog */
+.log{position:static;flex:none;width:100%;border-radius:0;border-width:1px 0 0;box-shadow:none}
+.log summary{padding:7px 14px}.log ul{max-height:160px}
+.tabs{flex:none;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;border:0;background:none;color:var(--mute);font-size:10.5px;font-weight:600;line-height:1.2;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;min-height:52px}
+.tabs i{font-style:normal;font-size:15px;width:44px;height:24px;border-radius:99px;display:grid;place-items:center}
+.tabs button[aria-current=true]{color:var(--ink)}.tabs button[aria-current=true] i{background:var(--deep);color:#fff}
+.sheet{position:absolute;inset:0;background:rgba(10,20,18,.55);z-index:45;display:none;align-items:flex-end}
+.sheet.on{display:flex}
+.side{display:block;border:0;position:static;width:100%;height:auto;max-height:85%;overflow:auto;background:var(--panel);border-radius:20px 20px 0 0;padding:6px 10px calc(14px + env(safe-area-inset-bottom))}
+.side button{display:flex;flex:none;width:100%;text-align:left;border:0;background:none;padding:10px 12px;border-radius:10px;min-height:44px;color:var(--mute);font-weight:600;gap:10px;align-items:center}
+.side button[aria-current=true]{background:var(--soft);color:var(--ink)}
+.side i{width:22px;height:22px;border-radius:7px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-size:12px;color:var(--deep);flex:none}
+.side button[aria-current=true] i{background:var(--deep);color:#fff}
+.side h4{display:block;font-size:11.5px;color:var(--mute);font-weight:600;margin:12px 12px 4px}
+.drawer{position:absolute;top:0;height:100%;width:100%;border-left:0;visibility:hidden;transition:transform .25s,visibility .25s}
+.drawer.on{visibility:visible}
+.drawer .vh{flex-direction:row;justify-content:space-between;align-items:center}
+.modal{position:absolute;align-items:end;padding:0}.mbox{border-radius:20px 20px 0 0;max-height:85%;align-self:end}
+</style>
+<script>
+{
+/* ---------------- data ---------------- */
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr=n=>"₹"+Math.round(n).toLocaleString("en-IN");const fmt=n=>Math.round(n).toLocaleString("en-IN");
+const $=id=>document.getElementById(id);
+const TODAY=new Date();const dShort=d=>d.toLocaleDateString("en-IN",{day:"numeric",month:"short"});const dow=d=>d.toLocaleDateString("en-IN",{weekday:"short"});
+const dayOff=k=>{const d=new Date(TODAY);d.setDate(d.getDate()+k);return d};
+const PAST=[...Array(14)].map((_,i)=>dayOff(i-13));const NEXT=[...Array(7)].map((_,i)=>dayOff(i+1));
+
+const F={ // food: name, protein, kcal, carbs, fat, fibre, veg, naturik pack {price, servings}
+ hp:{n:"High Protein Breakfast Kit",p:20,kc:250,c:28,f:6,fi:5,veg:1,pk:{pr:799,sv:21,short:"High Protein Kit"}},
+ kid:{n:"Kids Height and Growth Kit",p:10,kc:180,c:26,f:5,fi:3,veg:1,pk:{pr:699,sv:21,short:"Kids Growth Kit"}},
+ ww:{n:"Women Wellness Kit",p:15,kc:220,c:27,f:6,fi:6,veg:1,pk:{pr:1599,sv:21,short:"Women Wellness Kit"}},
+ wm:{n:"Weight Management Kit",p:15,kc:190,c:22,f:5,fi:7,veg:1,pk:{pr:699,sv:21,short:"Weight Mgmt Kit"}},
+ sat:{n:"Saatvik Breakfast Kit",p:12,kc:230,c:32,f:6,fi:6,veg:1,pk:{pr:1799,sv:21,short:"Saatvik Kit"}},
+ sm:{n:"Spinach Moringa Cheela",p:14,kc:200,c:24,f:4,fi:6,veg:1,pk:{pr:169,sv:6,short:"Moringa Cheela Mix"}},
+ ragi:{n:"Ragi Cheela",p:12,kc:190,c:28,f:3,fi:5,veg:1,pk:{pr:169,sv:6,short:"Ragi Cheela Mix"}},
+ pan:{n:"Millet Pancakes",p:8,kc:210,c:34,f:5,fi:4,veg:1,pk:{pr:152,sv:6,short:"Millet Pancake Mix"}},
+ date:{n:"Date Bites (2 pcs)",p:3,kc:90,c:12,f:4,fi:2,veg:1,pk:{pr:279,sv:5,short:"Date Bites"}},
+ roti:{n:"Roti × 2",p:6,kc:200,c:40,f:2,fi:6,veg:1},dal:{n:"Dal, 1 katori",p:7,kc:150,c:20,f:4,fi:5,veg:1},rice:{n:"Rice, 1 cup",p:4,kc:200,c:44,f:0,fi:1,veg:1},
+ paneer:{n:"Paneer, 100 g",p:18,kc:265,c:3,f:20,fi:0,veg:1},egg:{n:"Eggs × 2",p:12,kc:140,c:1,f:10,fi:0,veg:0},chicken:{n:"Chicken curry, 150 g",p:27,kc:260,c:6,f:14,fi:1,veg:0},
+ curd:{n:"Curd, 1 cup",p:8,kc:120,c:9,f:5,fi:0,veg:1},milk:{n:"Milk, 1 glass",p:8,kc:150,c:12,f:8,fi:0,veg:1},sprouts:{n:"Sprouts salad",p:9,kc:120,c:18,f:1,fi:6,veg:1},
+ poha:{n:"Poha, 1 plate",p:4,kc:250,c:45,f:6,fi:2,veg:1},fruit:{n:"Fruit bowl",p:2,kc:120,c:28,f:0,fi:4,veg:1},whey:{n:"Whey shake",p:24,kc:130,c:3,f:2,fi:0,veg:1}};
+const KITS=Object.keys(F).filter(k=>F[k].pk);
+
+const M=[
+ {id:"rajesh",name:"Rajesh",rel:"Dad",age:46,sex:"M",w:82,h:176,act:"high",goal:"strength",diet:"nonveg",col:"#0f3b33",dev:[{p:"WHOOP",d:"WHOOP 5.0",sc:["Recovery","Sleep","Cycles","Workouts","Body"]}],stG:9000,whoop:1,elig:["hp","sm","ragi"],
+  meals:{Breakfast:["poha","milk"],Lunch:["roti","dal","curd"],Snack:["fruit"],Dinner:[]}},
+ {id:"meera",name:"Meera",rel:"Mum",age:43,sex:"F",w:64,h:162,act:"moderate",goal:"bone and energy",diet:"egg",col:"#e3a13a",dev:[{p:"Google Health API",d:"Pixel Watch 3",sc:["Steps","Exercise","Sleep","Heart rate"]}],stG:10000,elig:["ww","sm","ragi","hp"],
+  meals:{Breakfast:["fruit","milk"],Lunch:["roti","dal"],Snack:["sprouts"],Dinner:[]}},
+ {id:"aarav",name:"Aarav",rel:"Son",age:16,sex:"M",w:58,h:172,act:"high",goal:"football season",diet:"nonveg",col:"#2f9e6e",dev:[{p:"Health Connect",d:"Android phone",sc:["Steps","Exercise"]}],stG:12000,minor:1,elig:["hp","pan","sm"],
+  meals:{Breakfast:["poha"],Lunch:["rice","dal"],Snack:["milk"],Dinner:[]}},
+ {id:"kiara",name:"Kiara",rel:"Daughter",age:9,sex:"F",w:27,h:132,act:"moderate",goal:"height and growth",diet:"veg",col:"#8a6bd1",dev:[],stG:null,minor:1,child:1,elig:["kid","pan","date"],
+  meals:{Breakfast:["milk"],Lunch:["roti","dal"],Snack:["fruit"],Dinner:[]}},
+ {id:"kamla",name:"Kamla",rel:"Grandmother",age:68,sex:"F",w:60,h:155,act:"light",goal:"mobility and muscle",diet:"veg",col:"#c9543f",dev:[{p:"Google Health API",d:"Fitbit Inspire 3",sc:["Steps","Sleep","Heart rate"]}],stG:6000,elig:["sat","ragi","sm"],
+  meals:{Breakfast:["poha"],Lunch:["roti","dal"],Snack:["milk"],Dinner:[]}}];
+const WO={rajesh:[["Strength training",45,11.2,128,[10,35,40,15,0]],["Outdoor run",31,9.8,151,[0,10,35,45,10]]],meera:[["Yoga flow",40,null,98,[60,35,5,0,0]],["Brisk walk",35,null,112,[20,55,25,0,0]]],aarav:[["Football practice",90,null,null,null]],kiara:[["School PE and play",60,null,null,null]],kamla:[["Morning walk",30,null,96,[55,40,5,0,0]]]};
+M.forEach(m=>{const base=m.child?0:1;
+ m.steps=m.stG?PAST.map(()=>Math.round(m.stG*(0.62+rnd()*0.55))):null;
+ m.pro=PAST.map(()=>0);m.sleep=PAST.map(()=>+(m.child?9.3+rnd()*0.6:6+rnd()*2).toFixed(1));
+ m.stages=(m.whoop||m.id==="kamla"||m.id==="meera")?PAST.map((_,i)=>{const t=m.sleep[i];return [t*.5,t*.2,t*.22,t*.08]}):null;
+ m.rec=m.whoop?PAST.map(()=>Math.round(30+rnd()*60)):null;m.strain=m.whoop?PAST.map(()=>+(8+rnd()*9).toFixed(1)):null;m.hrv=m.whoop?PAST.map(()=>Math.round(38+rnd()*18)):null;
+ m.rhr=m.child?null:PAST.map(()=>Math.round((m.whoop?56:64)+rnd()*6));m.vis={Steps:1,Workouts:1,Sleep:1,"Heart rate":m.id==="kamla"?1:0,Meals:1,Weight:0};
+ m.done={};});
+const AT={hp:{al:["dairy"],gi:"low"},kid:{al:["dairy"],gi:"low"},ww:{al:["tree nuts"],gi:"low"},wm:{al:[],gi:"low"},sat:{al:["dairy"],gi:"med"},sm:{al:[],gi:"low"},ragi:{al:[],gi:"low"},pan:{al:[],gi:"med"},date:{al:["tree nuts"],gi:"high"},roti:{al:["gluten"],gi:"med"},dal:{al:[],gi:"low"},rice:{al:[],gi:"high"},paneer:{al:["dairy"],gi:"low"},egg:{al:["egg"],gi:"low"},chicken:{al:[],gi:"low"},curd:{al:["dairy"],gi:"low"},milk:{al:["dairy"],gi:"low"},sprouts:{al:[],gi:"low"},poha:{al:[],gi:"high"},fruit:{al:[],gi:"med"},whey:{al:["dairy"],gi:"low"}};
+const COND={
+ "High LDL cholesterol":{good:["sprouts","dal","ragi","sm","wm"],limit:["paneer","egg"],focus:["Fibre","Unsaturated fats","Fewer fried foods"],why:"Soluble fibre and millets help; keep saturated fat low."},
+ "Iron-deficiency anaemia":{good:["sm","sprouts","dal","ragi","egg"],limit:[],focus:["Iron","Vitamin C with meals","No tea at mealtimes"],why:"Moringa, sprouts and dal give iron; a vitamin C fruit at the same meal helps absorption."},
+ "Vitamin D deficiency":{good:["egg","milk","curd"],limit:[],focus:["Vitamin D","Calcium","Morning sunlight"],why:"Food helps a little; follow the doctor's supplement plan."},
+ "Type 2 diabetes":{good:["ragi","sm","sprouts","dal","curd","wm"],limit:["poha","rice","date","pan","fruit","sat"],focus:["Low glycaemic load","Fibre","Protein at every meal"],why:"Low-GI millets and protein-led breakfasts; limit refined carbs and added sugar, jaggery included."},
+ "Hypertension":{good:["sprouts","dal","curd","fruit"],limit:["poha"],focus:["Low salt","Potassium-rich foods"],why:"Savoury mixes are made with the low-salt option; avoid adding salt at the table."},
+ "Osteopenia":{good:["ragi","curd","milk","paneer","sm"],limit:[],focus:["Calcium","Protein","Vitamin D"],why:"Ragi and dairy give calcium; protein protects bone and muscle."},
+ "Lactose intolerance":{good:["sprouts","dal","egg","chicken","sm","ragi"],limit:["curd","paneer","whey","hp","kid","sat"],block:["milk"],focus:["Non-dairy calcium","Lactose-free protein"],why:"Avoid milk; small portions of curd or paneer are often tolerated."},
+ "Coeliac disease":{good:["ragi","sm","pan","rice","dal"],limit:[],block:["roti"],focus:["Strictly gluten-free"],why:"Any gluten is unsafe; only certified gluten-free items."}};
+const ALLERGENS=["tree nuts","peanuts","dairy","gluten","egg","soy","sesame"];
+const HEALTH={rajesh:{c:["High LDL cholesterol"],a:[],src:"Lipid report, Oct 2026"},meera:{c:["Iron-deficiency anaemia","Vitamin D deficiency"],a:[],src:"Blood test, Nov 2026"},aarav:{c:["Lactose intolerance"],a:[],src:"Self-reported"},kiara:{c:[],a:["tree nuts"],sev:"Severe, doctor-confirmed",src:"Paediatrician letter, 2025"},kamla:{c:["Type 2 diabetes","Hypertension","Osteopenia"],a:[],src:"Doctor's summary, Sep 2026"}};
+M.forEach(m=>{m.hc=HEALTH[m.id].c.slice();m.ha=HEALTH[m.id].a.slice();m.hsrc=HEALTH[m.id].src;m.hsev=HEALTH[m.id].sev||""});
+let blockedCount=0,hWhy="";
+function fstat(m,k){const a=AT[k]||{al:[]};if((!F[k].veg||k==="egg")&&m.diet==="veg")return {s:"diet",w:"Not in a vegetarian diet"};if(!F[k].veg&&k!=="egg"&&m.diet==="egg")return {s:"diet",w:"Not in an eggetarian diet"};
+ const hit=a.al.find(x=>m.ha.includes(x));if(hit)return {s:"block",w:`Contains ${hit} — ${m.name}'s allergy`};
+ let st={s:"ok",w:"No restriction"};for(const c of m.hc){const C=COND[c];if(!C)continue;if((C.block||[]).includes(k))return {s:"block",w:`${c}: avoid`};
+  if(C.limit.includes(k)&&st.s!=="limit")st={s:"limit",w:`${c}: limit`};else if(C.good.includes(k)&&st.s==="ok")st={s:"good",w:`${c}: recommended`}}
+ if(k==="kid"&&m.age>12)return {s:"limit",w:"Formulated for children"};if(st.s==="ok"&&m.age<13&&["kid","milk","curd","ragi","dal","sprouts"].includes(k))return {s:"good",w:"Growing child: calcium and protein"};return st}
+M[0].rec[13]=68;M[0].strain[13]=13.4;M[0].hrv[13]=48;
+let sel=0,mode="fam",view="home",plan={},stock={hp:18,ww:9,kid:12,sat:7,sm:5,ragi:4,pan:6,date:10,wm:0},box={hp:2,ww:1,kid:1,sat:1,sm:2,ragi:2,pan:1,date:1},auto=true,paused=false,slot="7–9 am",nextDel=dayOff(9),ledger=[],orders=[],chat=[];
+/* ---------------- engine ---------------- */
+const ACT={light:0.1,moderate:0.2,high:0.3};const GOAL={strength:0.2,"football season":0.1,"mobility and muscle":0.1};
+function target(m,i=13){if(m.age<18){const band=m.age<=9?24:m.age<=12?32:m.age<=15?45:(m.sex==="M"?55:46);return {t:band,why:[[`ICMR-NIN age band (${m.age} y)`,`${band} g/day`]]}}
+ const why=[["Base requirement","0.8 g/kg"],[`Activity: ${m.act}`,`+${ACT[m.act]} g/kg`]];let f=0.8+ACT[m.act];
+ if(GOAL[m.goal]){f+=GOAL[m.goal];why.push([`Goal: ${m.goal}`,`+${GOAL[m.goal]} g/kg`])}
+ if(m.age>=60&&!GOAL[m.goal]){f+=0.1;why.push(["Age 60+ muscle retention","+0.1 g/kg"])}
+ if(m.strain&&m.strain[i]>14){f+=0.1;why.push([`High WHOOP strain (${m.strain[i]})`,"+0.1 g/kg"])}
+ why.push([`× body weight ${m.w} kg`,`= ${Math.round(f*m.w)} g`]);return {t:Math.round(f*m.w),why,f}}
+const sum=(arr,key)=>arr.reduce((s,k)=>s+F[k][key],0);
+const todayItems=m=>Object.values(m.meals).flat();
+const todayP=m=>sum(todayItems(m),"p");
+M.forEach(m=>{const T=target(m).t;m.pro=PAST.map((_,i)=>i===13?todayP(m):Math.round(T*(0.62+rnd()*0.45)))});
+const stepsGoalPct=m=>m.steps?Math.min(100,Math.round(m.steps[13]/m.stG*100)):null;
+function readiness(m){if(m.rec)return m.rec[13];if(m.child)return null;const s=m.sleep[13],r=m.rhr[13];return Math.max(20,Math.min(95,Math.round(40+(s-6)*18-(r-60)*1.5)))}
+const band=v=>v==null?["","Not tracked"]:v>=67?["g","Green — ready"]:v>=34?["y","Yellow — moderate"]:["r","Red — recover"];
+function autoPlan(){M.forEach(m=>{const T=target(m).t,gap=T-(m.pro.slice(7,13).reduce((a,b)=>a+b,0)/6);let el=m.elig.filter(k=>!["block","diet"].includes(fstat(m,k).s));if(el.length<2)el=el.concat(KITS.filter(k=>!el.includes(k)&&!["block","diet"].includes(fstat(m,k).s)));const sc=k=>F[k].p+(fstat(m,k).s==="good"?8:fstat(m,k).s==="limit"?-15:0);el=el.sort((a,b)=>sc(b)-sc(a));
+ plan[m.id]=NEXT.map((_,d)=>gap>25?(d%3===2?el[1]:el[0]):el[d%el.length])})}
+autoPlan();
+function weeklyUse(){const u={};KITS.forEach(k=>u[k]=0);M.forEach(m=>plan[m.id].forEach(k=>u[k]++));return u}
+function runOut(k){const u=weeklyUse()[k]/7;if(!u)return null;return Math.floor(stock[k]/u)}
+/* ---------------- shell ---------------- */
+const NAV={fam:[["Family",[["home","⌂","Home"],["member","◉","Member detail"],["nutrition","◔","Nutrition engine"],["activity","↗","Activity and sleep"],["health","✚","Health and allergies"]]],["Breakfast",[["planner","▦","Meal planner"],["pantry","▤","Pantry and orders"]]],["Together",[["challenges","★","Challenges"],["coach","✦","Ask Pulse"],["devices","⛨","Devices and consent"]]]],
+ hq:[["Naturik HQ",[["hq","⌂","Pilot overview"],["forecast","▦","Demand to ERP"],["pipeline","⇄","Data pipeline"],["privacy","⛨","Consent ledger"]]]]};
+function side(){$("side").innerHTML=NAV[mode].map(g=>`<h4>${g[0]}</h4>`+g[1].map(n=>`<button data-nav="${n[0]}" aria-current="${view===n[0]}"><i>${n[1]}</i>${n[2]}</button>`).join("")).join("")}
+const TABS={fam:["home","member","planner","pantry"],hq:["hq","forecast","pipeline","privacy"]};
+function tabs(){const all=NAV[mode].flatMap(g=>g[1]),main=TABS[mode];$("tabs").innerHTML=main.map(id=>{const n=all.find(x=>x[0]===id);return `<button data-nav="${id}" aria-current="${view===id}"><i>${n[1]}</i>${n[2]}</button>`}).join("")+(all.length>main.length?`<button id="more" aria-current="${!main.includes(view)}"><i>☰</i>More</button>`:"")}
+/* label table cells so they can stack on a narrow screen */
+function fitTables(){$("view").querySelectorAll("table").forEach(t=>{const rows=[...t.rows],head=[...rows[0].cells].map(c=>c.textContent.trim());
+ if(head[0]==="Food"){t.classList.add("wide","map");return}
+ if(head[1]==="W1"){t.classList.add("wide");return}
+ t.classList.add("cards");rows[0].classList.add("hd");rows.slice(1).forEach(r=>[...r.cells].forEach((c,i)=>{if(!c.childNodes.length)return;const w=document.createElement("div");w.className="cell";while(c.firstChild)w.appendChild(c.firstChild);c.appendChild(w);if(i&&head[i])c.dataset.label=head[i]}))})}
+function chips(){const c={};M.forEach(m=>m.dev.forEach(d=>c[d.p]=(c[d.p]||0)+1));$("chips").innerHTML=Object.keys(c).map(p=>`<span class="chip"><span class="dot"></span>${esc(p)} · ${c[p]}</span>`).join("")}
+const now=()=>new Date().toTimeString().slice(0,5);let logN=0;
+function log(t){const li=document.createElement("li");li.innerHTML=`<time>${now()}</time><span>${esc(t)}</span>`;$("log").prepend(li);logN++;$("logn").textContent=logN+" events";while($("log").children.length>30)$("log").lastChild.remove()}
+function addLedger(who,what,act){ledger.unshift({t:new Date().toLocaleString("en-IN",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}),who,what,act})}
+const mrail=()=>`<div class="mrail">${M.map((m,i)=>`<button data-sel="${i}" aria-pressed="${i===sel}"><span class="av" style="background:${m.col}">${m.name[0]}</span>${m.name} <span class="k" style="color:inherit;opacity:.75">${m.rel}</span></button>`).join("")}</div>`;
+/* ---------------- charts ---------------- */
+const charts=[];function fig(id,h=240){charts.push(id);return `<div class="fig" id="${id}" style="min-height:${h}px"><svg></svg></div>`}
+const CH={};
+function lineChart(id,series,o={}){const box=$(id);if(!box)return;const s=box.querySelector("svg"),W=s.clientWidth,H=s.clientHeight;if(!W)return;const L=o.left??34,B=24,T=12,Rm=10;
+ const all=series.flatMap(x=>x.v.filter(v=>v!=null)).concat(o.ref??[]);const mx=o.max!=null?o.max:Math.max(...all)*1.12,mn=o.min??0;const n=series[0].v.length;
+ const x=i=>L+i*(W-L-Rm)/(n-1),y=v=>T+(H-T-B)*(1-(v-mn)/(mx-mn));let out="";
+ [0,.5,1].forEach(f=>{const v=mn+(mx-mn)*f;out+=`<line x1="${L}" x2="${W-Rm}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${o.fmt?o.fmt(v):Math.round(v)}</text>`});
+ (o.refs||[]).forEach(r=>{out+=`<line x1="${L}" x2="${W-Rm}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.c}" stroke-dasharray="5 5"/><text x="${W-Rm}" y="${y(r.v)-5}" text-anchor="end" font-size="11.5" fill="${r.c}">${esc(r.l)}</text>`});
+ series.forEach(sr=>{const pts=sr.v.map((v,i)=>v==null?null:`${x(i)},${y(v)}`).filter(Boolean).join(" ");out+=`<polyline points="${pts}" fill="none" stroke="${sr.c}" stroke-width="2.6" stroke-linejoin="round"/>`+sr.v.map((v,i)=>v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="${i===n-1?5:3}" fill="${sr.c}"><title>${esc(sr.n||"")} ${v}</title></circle>`).join("")});
+ const lab=o.labels||[];lab.forEach((t,i)=>{if(W<520&&i%2)return;out+=`<text x="${x(i)}" y="${H-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".55">${esc(t)}</text>`});s.innerHTML=out}
+function barChart(id,groups,o={}){const box=$(id);if(!box)return;const s=box.querySelector("svg"),W=s.clientWidth,H=s.clientHeight;if(!W)return;const L=o.left??36,B=24,T=12;
+ const n=groups.length,stack=o.stack;const tot=groups.map(g=>stack?g.v.reduce((a,b)=>a+b,0):Math.max(...g.v));const mx=o.max!=null?o.max:Math.max(...tot,...(o.refs||[]).map(r=>r.v))*1.12;
+ const gw=(W-L-6)/n,y=v=>T+(H-T-B)*(1-v/mx);let out="";[0,.5,1].forEach(f=>{const v=mx*f;out+=`<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".08"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="currentColor" opacity=".55">${o.fmt?o.fmt(v):Math.round(v)}</text>`});
+ groups.forEach((g,i)=>{const x0=L+i*gw+gw*0.14,bw=gw*0.72;if(stack){let acc=0;g.v.forEach((v,j)=>{out+=`<rect x="${x0}" y="${y(acc+v)}" width="${bw}" height="${Math.max(0,y(acc)-y(acc+v))}" fill="${o.cols[j]}"><title>${esc(g.l)}: ${o.names?esc(o.names[j]):""} ${typeof v==="number"?v.toFixed(1):v}</title></rect>`;acc+=v})}
+  else{const w=bw/g.v.length;g.v.forEach((v,j)=>{out+=`<rect x="${x0+j*w}" y="${y(v)}" width="${Math.max(2,w-2)}" height="${y(0)-y(v)}" rx="2" fill="${(g.c||o.cols)[j]}"><title>${esc(g.l)} ${fmt(v)}</title></rect>`})}
+  if(W>=520||i%2===0)out+=`<text x="${L+i*gw+gw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="currentColor" opacity=".55">${esc(g.l)}</text>`});
+ (o.refs||[]).forEach(r=>{out+=`<line x1="${L}" x2="${W}" y1="${y(r.v)}" y2="${y(r.v)}" stroke="${r.c}" stroke-dasharray="5 5"/><text x="${W-2}" y="${y(r.v)-5}" text-anchor="end" font-size="11.5" fill="${r.c}">${esc(r.l)}</text>`});s.innerHTML=out}
+function donut(parts,size=120){let a=-Math.PI/2,out="";const R=size/2-10,cx=size/2,tot=parts.reduce((s,p)=>s+p.v,0)||1;parts.forEach(p=>{const a2=a+p.v/tot*Math.PI*2,lg=a2-a>Math.PI?1:0;out+=`<path d="M${cx+R*Math.cos(a)} ${cx+R*Math.sin(a)} A${R} ${R} 0 ${lg} 1 ${cx+R*Math.cos(a2)} ${cx+R*Math.sin(a2)}" fill="none" stroke="${p.c}" stroke-width="16"/>`;a=a2});return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">${out}</svg>`}
+function ring(a,b){const R=27,r=18,C1=2*Math.PI*R,C2=2*Math.PI*r;return `<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="${R}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="6"/><circle cx="32" cy="32" r="${R}" fill="none" stroke="#e3a13a" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C1*a/100} ${C1}" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="5"/><circle cx="32" cy="32" r="${r}" fill="none" stroke="#6fd3a0" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C2*(b||0)/100} ${C2}" transform="rotate(-90 32 32)"/></svg>`}
+const lbl14=PAST.map(d=>dShort(d).split(" ")[0]);
+/* ---------------- alerts ---------------- */
+function alerts(){const a=[];M.forEach(m=>{const T=target(m).t,last3=m.pro.slice(10,13);if(last3.every(v=>v<T*0.75))a.push(["y",`${m.name} has been below 75% of the protein target for 3 days`,"planner"]);
+ if(m.steps){const w1=m.steps.slice(0,7).reduce((x,y)=>x+y),w2=m.steps.slice(7).reduce((x,y)=>x+y);if(w2<w1*0.85)a.push(["y",`${m.name}'s steps are down ${Math.round((1-w2/w1)*100)}% vs last week`,"activity"])}
+ if(m.rec&&m.rec[13]<34)a.push(["r",`${m.name}'s recovery is red: suggest a rest day`,"activity"])});
+ KITS.forEach(k=>{const r=runOut(k);if(r!=null&&r<8)a.push(["r",`${F[k].pk.short} runs out in ${r} days`,"pantry"])});
+ Object.keys(box).filter(k=>box[k]>0).forEach(k=>M.forEach(m=>{const fs=fstat(m,k);if(fs.s==="block"&&m.ha.length)a.unshift(["r",`${F[k].pk.short} in the box contains ${AT[k].al.join(", ")}: keep it away from ${m.name}`,"health"])}));
+ M.forEach(m=>{const lim=plan[m.id].filter(k=>fstat(m,k).s==="limit").length;if(lim>=3)a.push(["y",`${m.name}'s plan has ${lim} breakfasts to limit for ${m.hc[0]||"health"}`,"health"])});
+ a.push(["g","Family challenge: 3 of 4 members on track this week","challenges"]);return a}
+function bell(){const a=alerts();$("bellN").textContent=a.length;$("drawer").innerHTML=`<div class="vh"><h3 style="margin:0">Alerts</h3><button class="btn line" id="closeD">Close</button></div>`+a.map(x=>`<div class="row"><span><span class="pill ${x[0]}">●</span> ${esc(x[1])}</span><button class="btn line" data-nav="${x[2]}" style="min-height:36px;padding:6px 10px">Open</button></div>`).join("")}
+/* ---------------- views ---------------- */
+const V={};
+V.home=()=>{const fu=Math.round(M.reduce((s,m)=>s+Math.min(100,todayP(m)/target(m).t*100),0)/M.length);const al=alerts().slice(0,4);
+ return `<div class="vh"><div><h1>The Sharma family is ${fu}% fuelled today</h1><p>Outer ring: protein eaten vs. each person's target. Inner ring: steps vs. goal. Tap a member for their full day.</p></div><span class="k">Synced ${now()} · ${dShort(TODAY)}</span></div>
+ <div class="grid">${M.map((m,i)=>{const T=target(m).t,P=todayP(m),rd=readiness(m),b=band(rd);return `<button class="card dk ${i<2?"s6":"s4"}" data-open="${i}" style="text-align:left;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;cursor:pointer">${ring(Math.min(100,P/T*100),stepsGoalPct(m))}<div><b style="font:700 17px 'Plus Jakarta Sans',sans-serif">${m.name}</b> <span class="k">${m.rel}, ${m.age}</span><div class="k">${P}/${T} g protein${m.steps?` · ${fmt(m.steps[13])} steps`:" · parent-logged"}</div><div class="k">${rd!=null?`Readiness ${rd} · <span style="color:${b[0]==="g"?"#6fd3a0":b[0]==="y"?"#f2c36b":"#f0907e"}">${b[1].split(" ")[0]}</span>`:"No device (under 13)"}${m.minor?" · Minor profile":""}</div></div></button>`}).join("")}
+ <div class="card s7"><h3>Family protein, last 14 days (% of each member's target)</h3>${fig("homeP",230)}<div class="legend">${M.map(m=>`<span><i style="background:${m.col}"></i>${m.name}</span>`).join("")}</div></div>
+ <div class="card s5"><h3>Needs attention</h3>${al.map(x=>`<div class="row"><span><span class="pill ${x[0]}">●</span> ${esc(x[1])}</span><button class="btn line" data-nav="${x[2]}" style="min-height:36px;padding:6px 10px">Open</button></div>`).join("")}</div>
+ <div class="card s4"><div class="k">Tomorrow's breakfasts</div>${M.map(m=>`<div class="row"><span>${m.name}</span><span class="pill">${F[plan[m.id][0]].n}</span></div>`).join("")}</div>
+ <div class="card s4"><div class="k">Next box</div><div class="big">${paused?"Paused":dShort(nextDel)}</div><div class="k">${slot} · ${Object.values(box).reduce((a,b)=>a+b,0)} packs · ${inr(boxTotal().net)}</div><button class="btn sec" data-nav="pantry" style="margin-top:12px">Manage box</button></div>
+ <div class="card s4"><div class="k">This week's challenge</div><div class="big">${fmt(chTotal())} / ${fmt(CH_GOAL)}</div><div class="k">family steps toward the 2.5 lakh goal</div><div class="bar"><i style="width:${Math.min(100,chTotal()/CH_GOAL*100)}%"></i></div></div></div>
+ <p class="sample">Sample family and simulated synced data. Product nutrition values are illustrative.</p>`};
+V.home.draw=()=>lineChart("homeP",M.map(m=>({n:m.name,c:m.col,v:m.pro.map(p=>Math.round(p/target(m).t*100))})),{labels:lbl14,max:110,refs:[{v:100,l:"Target",c:"#e3a13a"}],fmt:v=>Math.round(v)+"%"});
+
+V.member=()=>{const m=M[sel],T=target(m),P=todayP(m),items=todayItems(m),rd=readiness(m),b=band(rd);
+ const mac=[{n:"Protein",v:sum(items,"p")*4,c:"#2f9e6e"},{n:"Carbs",v:sum(items,"c")*4,c:"#e3a13a"},{n:"Fat",v:sum(items,"f")*9,c:"#8a6bd1"}];const kc=sum(items,"kc");
+ return mrail()+`<div class="vh"><div><h1>${m.name}'s day</h1><p>${m.rel}, ${m.age} · ${m.w} kg · goal: ${esc(m.goal)} · ${m.diet==="veg"?"vegetarian":m.diet==="egg"?"eggetarian":"non-vegetarian"} ${m.dev.map(d=>`<span class="tag">${esc(d.d)} via ${esc(d.p)}</span>`).join("")||'<span class="tag">Parent-logged</span>'}${m.minor?'<span class="tag">Minor · guardian consent · no ads</span>':""}</p></div></div>
+ <div class="grid">
+ <div class="card s3"><div class="k">Protein today</div><div class="big">${P} g</div><div class="k">${Math.max(0,T.t-P)} g to go of ${T.t} g</div><div class="bar"><i style="width:${Math.min(100,P/T.t*100)}%;background:${P<T.t*.6?"var(--warn)":"var(--good)"}"></i></div></div>
+ <div class="card s3"><div class="k">${m.steps?"Steps today":"Activity"}</div><div class="big">${m.steps?fmt(m.steps[13]):"60 min"}</div><div class="k">${m.steps?`Goal ${fmt(m.stG)}`:"Logged by a parent"}</div>${m.steps?`<div class="bar"><i style="width:${stepsGoalPct(m)}%"></i></div>`:""}</div>
+ <div class="card s3"><div class="k">Sleep last night</div><div class="big">${Math.floor(m.sleep[13])}h ${Math.round(m.sleep[13]%1*60)}m</div><div class="k">${m.rhr?`Resting HR ${m.rhr[13]} bpm`:"Bedtime routine logged"}</div></div>
+ <div class="card s3"><div class="k">${m.whoop?"WHOOP recovery":"Readiness"}</div><div class="big ${b[0]}">${rd!=null?rd+(m.whoop?"%":""):"—"}</div><div class="k">${m.whoop?`HRV ${m.hrv[13]} ms · strain ${m.strain[13]}`:rd!=null?"From sleep and resting HR":"Not tracked for under-13s"}</div></div>
+ <div class="card s8"><h3>Meal log, today</h3><div class="scroll"><table><tr><th>Meal</th><th>Items</th><th class="n">Protein</th><th class="n">kcal</th><th></th></tr>${Object.keys(m.meals).map(ml=>`<tr><td><b>${ml}</b></td><td>${m.meals[ml].map((k,j)=>`<span class="pill" style="margin:2px">${esc(F[k].n)} <button aria-label="Remove" data-rm="${ml}|${j}" style="border:0;background:none;padding:0 0 0 4px;color:var(--bad)">×</button></span>`).join("")||'<span class="k">Nothing logged</span>'}</td><td class="n">${sum(m.meals[ml],"p")} g</td><td class="n">${fmt(sum(m.meals[ml],"kc"))}</td><td></td></tr>`).join("")}</table></div>
+  <form id="addMeal" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><select id="amMeal" aria-label="Meal">${Object.keys(m.meals).map(x=>`<option>${x}</option>`).join("")}</select><select id="amFood" aria-label="Food" style="flex:1;min-width:180px">${Object.keys(F).filter(k=>m.diet!=="veg"||F[k].veg).map(k=>{const fs=fstat(m,k).s;return `<option value="${k}">${fs==="block"?"✕ ":fs==="diet"?"– ":fs==="limit"?"⚠ ":""}${esc(F[k].n)} · ${F[k].p} g protein${F[k].pk?" · Naturik":""}</option>`}).join("")}</select><button class="btn" type="submit">Log item</button><button class="btn sec" type="button" id="photo">Log by photo</button></form><div id="amMsg" class="k" style="margin-top:8px" role="status"></div></div>
+ <div class="card s4"><h3>Energy split today</h3><div style="display:flex;gap:14px;align-items:center">${donut(mac,120)}<div>${mac.map(x=>`<div><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${x.c}"></i> ${x.n} ${Math.round(x.v/(kc||1)*100)}%</div>`).join("")}<div class="k" style="margin-top:6px">${fmt(kc)} kcal · ${sum(items,"fi")} g fibre</div></div></div>
+  <div class="row" style="margin-top:10px"><span><b>Suggested next:</b> ${esc(F[plan[m.id][0]].n)}</span><span class="pill g">+${F[plan[m.id][0]].p} g</span></div></div>
+ <div class="card s7"><h3>Protein, 14 days</h3>${fig("mP",220)}</div>
+ <div class="card s5"><h3>Today's workouts</h3>${(WO[m.id]||[]).map(w=>`<div class="row"><div><b>${w[0]}</b><div class="k">${w[1]} min${w[3]?` · avg HR ${w[3]}`:""}${w[2]?` · strain ${w[2]}`:""}</div>${w[4]?`<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:6px;width:180px">${w[4].map((z,j)=>`<i style="width:${z}%;background:${["#cfe3d9","#8fcbb0","#2f9e6e","#e3a13a","#c9543f"][j]}"></i>`).join("")}</div><div class="k" style="font-size:11.5px">HR zones 1–5</div>`:""}</div><span class="pill">${w[4]?"Synced":"Logged"}</span></div>`).join("")}</div></div>`};
+V.member.draw=()=>{const m=M[sel],T=target(m).t;lineChart("mP",[{n:"Protein",c:"#2f9e6e",v:m.pro}],{labels:lbl14,refs:[{v:T,l:`Target ${T} g`,c:"#e3a13a"}]})};
+
+V.nutrition=()=>{const m=M[sel],T=target(m);return mrail()+`<div class="vh"><div><h1>How ${m.name}'s target is worked out</h1><p>The nutrition engine recalculates every morning from the profile and the latest synced data. Change the inputs to see the target move.</p></div></div>
+ <div class="grid"><div class="card s5"><h3>Inputs</h3>
+  <div class="row"><label for="nW">Body weight (kg)</label><input type="number" id="nW" value="${m.w}" min="15" max="150" style="width:100px"></div>
+  <div class="row"><label for="nA">Activity level</label><select id="nA" ${m.age<18?"disabled":""}>${Object.keys(ACT).map(a=>`<option ${a===m.act?"selected":""}>${a}</option>`).join("")}</select></div>
+  <div class="row"><label for="nG">Goal</label><select id="nG" ${m.age<18?"disabled":""}>${["strength","bone and energy","mobility and muscle","weight management","general health"].concat(m.age<18?[m.goal]:[]).map(g=>`<option ${g===m.goal?"selected":""}>${g}</option>`).join("")}</select></div>
+  <div class="row"><label for="nD">Diet</label><select id="nD">${[["veg","Vegetarian"],["egg","Eggetarian"],["nonveg","Non-vegetarian"]].map(d=>`<option value="${d[0]}" ${d[0]===m.diet?"selected":""}>${d[1]}</option>`).join("")}</select></div>
+  ${m.strain?`<div class="row"><span>Today's WHOOP strain</span><b>${m.strain[13]}</b></div>`:""}
+  <p class="k">${m.age<18?"Under-18 targets follow the age band only; activity and goal do not raise them.":"Changes are logged to the profile and re-run the recommendations."}</p></div>
+ <div class="card dk s7"><div class="k">Daily protein target</div><div class="big" style="font-size:48px">${T.t} g</div>
+  ${T.why.map(w=>`<div class="row" style="border-color:rgba(255,255,255,.12)"><span>${esc(w[0])}</span><b>${esc(w[1])}</b></div>`).join("")}
+  <p class="k" style="margin-top:12px">Basis: ICMR-NIN dietary guidelines for Indians, with sports-nutrition adjustments reviewed by a registered dietitian. Not medical advice.</p></div>
+ <div class="card s12"><h3>Kits ranked for ${m.name}</h3><div class="scroll"><table><tr><th>Kit</th><th class="n">Protein / serving</th><th class="n">Gap closed today</th><th>Fit and health check</th><th class="n">Pack price</th></tr>${KITS.slice().sort((a,b)=>score(m,b)-score(m,a)).map((k,i)=>{const fs=fstat(m,k);return `<tr style="${fs.s==="block"||fs.s==="diet"?"opacity:.55":""}"><td><b>${esc(F[k].pk.short)}</b>${i===0&&!["block","diet"].includes(fs.s)?'<span class="tag">Best match</span>':""}</td><td class="n">${F[k].p} g</td><td class="n">${["block","diet"].includes(fs.s)?"—":Math.min(100,Math.round(F[k].p/Math.max(1,T.t-todayP(m))*100))+"%"}</td><td><span class="pill ${fs.s==="block"?"r":fs.s==="diet"?"":fs.s==="limit"?"y":"g"}">${esc(fs.w==="No restriction"?(m.elig.includes(k)?"Matches goal":"General"):fs.w)}</span></td><td class="n">${inr(F[k].pk.pr)}</td></tr>`}).join("")}</table></div></div></div>`};
+function score(m,k){const fs=fstat(m,k).s;return F[k].p+(m.elig.includes(k)?15:0)-(k==="kid"&&m.age>12?50:0)-(k!=="kid"&&m.age<=12?10:0)+(fs==="good"?8:fs==="limit"?-20:fs==="block"||fs==="diet"?-200:0)}
+
+V.activity=()=>{const m=M[sel],rd=readiness(m),b=band(rd);const PLAN={g:[["Strength circuit","Squats, rows, push-ups, lunges","3 × 10"],["Intervals","6 × 1 min hard / 2 min easy","25 min"],["Core finisher","Plank, dead bug, side plank","3 rounds"]],y:[["Zone-2 cardio","Brisk walk or easy cycle","40 min"],["Technique lifts","Light weights, slow tempo","2 × 12"],["Mobility","Hips, thoracic spine, ankles","10 min"]],r:[["Recovery walk","Easy pace, after a meal","30 min"],["Stretch and breathe","Yoga nidra or breathing","15 min"],["Early night","Aim for 8 hours in bed","—"]]};
+ const kidP=[["Active play","Skipping, cycling or a sport","60 min"],["Jump and balance","Hopscotch, one-leg balance","10 min"]];const eld=[["Sit-to-stand","From a chair, slow","2 × 10"],["Balance","Heel-to-toe walk by a wall","5 min"],["After-breakfast walk","Easy pace","20 min"]];
+ const p=m.child?kidP:m.age>=60?eld:PLAN[b[0]||"y"];
+ return mrail()+`<div class="vh"><div><h1>${m.name}: activity and sleep</h1><p>${m.dev.length?`Synced from ${esc(m.dev[0].d)} via ${esc(m.dev[0].p)}.`:"Parent-logged; under-13s are not device-tracked."}</p></div></div>
+ <div class="grid">${m.steps?`<div class="card s8"><h3>Steps, 14 days</h3>${fig("aS",230)}</div>`:`<div class="card s8"><h3>Activity minutes, 14 days (parent-logged)</h3>${fig("aS",230)}</div>`}
+ <div class="card s4"><h3>Today's movement plan</h3><p><span class="pill ${b[0]}">${esc(m.child?"Kids plan":m.age>=60?"Healthy ageing plan":b[1])}</span></p>${p.map((x,i)=>`<div class="row"><div><b>${x[0]}</b><div class="k">${x[1]} · ${x[2]}</div></div><button class="btn ${m.done[i]?"sec":"line"}" data-done="${i}" style="min-height:36px;padding:6px 12px">${m.done[i]?"✓ Done":"Mark done"}</button></div>`).join("")}</div>
+ ${m.stages?`<div class="card s8"><h3>Sleep stages, 14 nights (hours)</h3>${fig("aSl",220)}<div class="legend"><span><i style="background:#cfe3d9"></i>Light</span><span><i style="background:#0f3b33"></i>Deep</span><span><i style="background:#8a6bd1"></i>REM</span><span><i style="background:#e3a13a"></i>Awake</span></div></div>`:`<div class="card s8"><h3>Sleep, 14 nights (hours)</h3>${fig("aSl",220)}</div>`}
+ <div class="card s4">${m.rec?`<h3>WHOOP recovery and strain</h3>${fig("aR",200)}<div class="legend"><span><i style="background:#2f9e6e"></i>Recovery %</span><span><i style="background:#c9543f"></i>Strain × 5</span></div>`:`<h3>Resting heart rate</h3>${m.rhr?fig("aR",200):'<p class="k">Not tracked for under-13s.</p>'}`}</div></div>`};
+V.activity.draw=()=>{const m=M[sel];if(m.steps)barChart("aS",m.steps.map((v,i)=>({l:lbl14[i],v:[v],c:[v>=m.stG?"#2f9e6e":"#9fc7b5"]})),{refs:[{v:m.stG,l:`Goal ${fmt(m.stG)}`,c:"#e3a13a"}],fmt:v=>(v/1000).toFixed(0)+"k"});
+ else barChart("aS",PAST.map((d,i)=>({l:lbl14[i],v:[40+Math.round(rnd()*40)],c:["#8a6bd1"]})),{refs:[{v:60,l:"60 min goal",c:"#e3a13a"}]});
+ if(m.stages)barChart("aSl",m.stages.map((s,i)=>({l:lbl14[i],v:s})),{stack:1,cols:["#cfe3d9","#0f3b33","#8a6bd1","#e3a13a"],names:["Light","Deep","REM","Awake"],fmt:v=>v.toFixed(0)+"h"});
+ else barChart("aSl",m.sleep.map((v,i)=>({l:lbl14[i],v:[v],c:["#0f3b33"]})),{fmt:v=>v.toFixed(0)+"h"});
+ if(m.rec)lineChart("aR",[{n:"Recovery",c:"#2f9e6e",v:m.rec},{n:"Strain×5",c:"#c9543f",v:m.strain.map(x=>+(x*5).toFixed(0))}],{labels:lbl14,max:100});else if(m.rhr)lineChart("aR",[{n:"RHR",c:"#c9543f",v:m.rhr}],{labels:lbl14,min:40,max:90})};
+
+V.planner=()=>{const u=weeklyUse();return `<div class="vh"><div><h1>Next week's breakfasts</h1><p>Auto-planned from each member's protein gap, diet, goal, health conditions and allergies. Allergens never appear; ⚠ marks foods to limit. Change any day; the pantry and next box update.</p></div><div style="display:flex;gap:8px"><button class="btn sec" id="replan">Re-plan from data</button></div></div>
+ <div class="card"><div class="scroll"><table><tr><th>Member</th>${NEXT.map(d=>`<th>${dow(d)} ${dShort(d).split(" ")[0]}</th>`).join("")}<th class="n">Protein from breakfast</th></tr>
+ ${M.map(m=>{const T=target(m).t,avg=Math.round(plan[m.id].reduce((s,k)=>s+F[k].p,0)/7);return `<tr><td><b>${m.name}</b><div class="k">target ${T} g</div></td>${plan[m.id].map((k,d)=>`<td><select data-plan="${m.id}|${d}" aria-label="${m.name} day ${d+1}" style="min-width:112px;font-size:13px">${KITS.filter(x=>!["block","diet"].includes(fstat(m,x).s)&&!(x==="kid"&&m.age>12)).map(x=>`<option value="${x}" ${x===k?"selected":""}>${fstat(m,x).s==="limit"?"⚠ ":""}${esc(F[x].pk.short)}</option>`).join("")}</select></td>`).join("")}<td class="n"><b>${avg} g/day</b><div class="k">${Math.round(avg/T*100)}% of target</div></td></tr>`}).join("")}</table></div></div>
+ <div class="grid" style="margin-top:14px"><div class="card s7"><h3>Servings needed next week, by kit</h3>${fig("plU",220)}</div>
+ <div class="card s5"><h3>What this means for the pantry</h3>${KITS.filter(k=>u[k]).map(k=>{const r=runOut(k);return `<div class="row"><span>${esc(F[k].pk.short)}</span><span class="pill ${r<8?"r":r<15?"y":"g"}">${u[k]} servings · lasts ${r} days</span></div>`}).join("")}</div></div>`};
+V.planner.draw=()=>{const u=weeklyUse();const ks=KITS.filter(k=>u[k]);barChart("plU",ks.map(k=>({l:F[k].pk.short.split(" ")[0],v:[u[k]],c:["#0f3b33"]})))};
+
+function boxTotal(){const g=Object.keys(box).reduce((s,k)=>s+box[k]*F[k].pk.pr,0);return {g,d:Math.round(g*.15),net:g-Math.round(g*.15)}}
+V.pantry=()=>{const t=boxTotal();return `<div class="vh"><div><h1>Pantry and subscription</h1><p>Stock is tracked in servings. Daily use comes from the meal plan; the next box is timed to arrive before anything runs out.</p></div></div>
+ <div class="grid"><div class="card s8"><h3>Servings left over the next 30 days</h3>${fig("pS",250)}<div class="legend">${KITS.filter(k=>weeklyUse()[k]).map((k,i)=>`<span><i style="background:${PC[i%PC.length]}"></i>${esc(F[k].pk.short)}</span>`).join("")}</div><p class="k">Jumps show the next box arriving${paused?" (paused: no jump)":""}.</p></div>
+ <div class="card dk s4"><div class="k">Next delivery</div><div class="big">${paused?"Paused":dShort(nextDel)}</div><div class="k">${slot} · Gurugram</div>
+  <div class="row" style="border-color:rgba(255,255,255,.12)"><label for="slot">Delivery slot</label><select id="slot" style="background:#174b41;color:#fff;border-color:#2b5d52">${["7–9 am","9–11 am","6–9 pm"].map(s=>`<option ${s===slot?"selected":""}>${s}</option>`).join("")}</select></div>
+  <div class="row" style="border-color:rgba(255,255,255,.12)"><label for="auto">Auto-replenish</label><input type="checkbox" id="auto" ${auto?"checked":""} style="width:22px;height:22px;accent-color:#e3a13a"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="skip">Skip next box</button><button class="btn sec" id="pause">${paused?"Resume":"Pause"}</button></div></div>
+ <div class="card s7"><h3>Box contents</h3>${Object.keys(box).filter(k=>F[k].pk).map(k=>`<div class="row"><div><b>${esc(F[k].pk.short)}</b><div class="k">${inr(F[k].pk.pr)} · ${F[k].pk.sv} servings · in stock ${stock[k]} · lasts ${runOut(k)??"—"} days</div></div><div style="display:flex;gap:6px;align-items:center"><button class="btn line" data-q="${k}|-1" aria-label="Fewer" style="min-width:40px;padding:6px">−</button><b style="width:22px;text-align:center">${box[k]}</b><button class="btn line" data-q="${k}|1" aria-label="More" style="min-width:40px;padding:6px">+</button></div></div>`).join("")}
+  <div class="row"><span>List price</span><span>${inr(t.g)}</span></div><div class="row"><span>Subscriber saving (15%)</span><span class="g">− ${inr(t.d)}</span></div><div class="row"><b>Monthly total</b><b style="font-size:20px">${inr(t.net)}</b></div><button class="btn" id="confirm" style="width:100%;margin-top:8px">Confirm box</button></div>
+ <div class="card s5"><h3>Order history</h3><table><tr><th>Order</th><th>Date</th><th>Status</th><th class="n">Amount</th></tr>${orders.concat(HIST).map(o=>`<tr><td>${o.id}</td><td>${o.d}</td><td><span class="pill ${o.s==="Delivered"?"g":"y"}">${o.s}</span></td><td class="n">${inr(o.a)}</td></tr>`).join("")}</table></div></div>`};
+const PC=["#0f3b33","#e3a13a","#2f9e6e","#8a6bd1","#c9543f","#5d8fb0","#9fb0aa","#d98fb0"];
+const HIST=[{id:"NP-40821",d:dShort(dayOff(-21)),s:"Delivered",a:5638},{id:"NP-38110",d:dShort(dayOff(-51)),s:"Delivered",a:5214},{id:"NP-35502",d:dShort(dayOff(-81)),s:"Delivered",a:4630}];
+V.pantry.draw=()=>{const u=weeklyUse(),ks=KITS.filter(k=>u[k]),arr=Math.round((nextDel-TODAY)/864e5);const lab=[...Array(31)].map((_,i)=>i%5===0?dShort(dayOff(i)).split(" ")[0]+" "+dShort(dayOff(i)).split(" ")[1]:"");
+ lineChart("pS",ks.map((k,i)=>({n:F[k].pk.short,c:PC[i%PC.length],v:[...Array(31)].map((_,d)=>{let s=stock[k]-u[k]/7*d+(!paused&&d>=arr?box[k]*F[k].pk.sv:0);return Math.max(0,Math.round(s))})})),{labels:lab,min:0})};
+
+const CH_GOAL=250000;const chTotal=()=>M.filter(m=>m.steps).reduce((s,m)=>s+m.steps.slice(7).reduce((a,b)=>a+b),0);
+V.challenges=()=>{const T=M.filter(m=>m.steps).map(m=>({m,s:m.steps.slice(7).reduce((a,b)=>a+b),g:m.stG*7})).sort((a,b)=>b.s/b.g-a.s/a.g);
+ const prot=M.map(m=>({m,d:m.pro.slice(7).filter(p=>p>=target(m).t*.9).length})).sort((a,b)=>b.d-a.d);
+ return `<div class="vh"><div><h1>Family challenges</h1><p>Ranked on each person's own goal, so a 68-year-old and a 16-year-old compete fairly.</p></div><button class="btn" id="newCh">Start a new challenge</button></div>
+ <div class="grid"><div class="card dk s5"><div class="k">Family 2.5 lakh steps week</div><div class="big" style="font-size:44px">${fmt(chTotal())}</div><div class="k">of ${fmt(CH_GOAL)} steps · ends ${dow(dayOff(2))}</div><div class="bar"><i style="width:${Math.min(100,chTotal()/CH_GOAL*100)}%;background:var(--acc)"></i></div>
+ <p class="k" style="margin-top:12px">Reward: hit the goal and the next box includes a free pack of Date Bites.</p></div>
+ <div class="card s7"><h3>Steps leaderboard, this week</h3>${T.map((x,i)=>`<div class="row"><span><span class="av" style="background:${x.m.col};display:inline-grid;width:26px;height:26px;font-size:12px;margin-right:8px">${i+1}</span>${x.m.name}</span><span style="flex:1;max-width:260px"><span class="bar" style="display:block;margin:0"><i style="width:${Math.min(100,x.s/x.g*100)}%;background:${x.m.col}"></i></span></span><b>${Math.round(x.s/x.g*100)}%</b></div>`).join("")}</div>
+ <div class="card s12"><h3>Protein streaks (days at 90%+ of target, last 7)</h3><div class="grid">${prot.map(x=>`<div class="s2" style="grid-column:span 6"><div class="k">${x.m.name}</div><div class="big">${x.d}/7</div><div style="display:flex;gap:4px">${x.m.pro.slice(7).map(p=>`<i style="flex:1;height:10px;border-radius:3px;background:${p>=target(x.m).t*.9?"var(--good)":"var(--soft)"}"></i>`).join("")}</div></div>`).join("")}</div></div></div>`};
+
+function answer(q){const t=q.toLowerCase();const NICK={dadi:"kamla",grandma:"kamla",nani:"kamla",papa:"rajesh",dad:"rajesh",father:"rajesh",mom:"meera",mum:"meera",mummy:"meera",mother:"meera",son:"aarav",daughter:"kiara"};const words=t.match(/[a-z]+/g)||[];
+ let who=M.find(m=>words.includes(m.name.toLowerCase()));if(!who){const w=words.find(x=>NICK[x]);if(w)who=M.find(m=>m.id===NICK[w])}
+ if(/short|gap|enough protein|protein/.test(t)&&!who){const g=M.map(m=>[m.name,target(m).t-todayP(m)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);return `Still short on protein today: ${g.map(x=>`${x[0]} ${x[1]} g`).join(", ")}. Biggest gap is ${g[0][0]}; tomorrow's plan gives them ${F[plan[M.find(m=>m.name===g[0][0]).id][0]].n} (${F[plan[M.find(m=>m.name===g[0][0]).id][0]].p} g).`}
+ if(who&&/protein|eat|food|breakfast/.test(t)&&!/allerg|avoid|safe|diabet|condition|disease/.test(t)){const T=target(who).t,avg=Math.round(who.pro.slice(7).reduce((a,b)=>a+b)/7);return `${who.name} averaged ${avg} g of protein a day this week against a ${T} g target (${Math.round(avg/T*100)}%). Today: ${todayP(who)} g so far. Next breakfast: ${F[plan[who.id][0]].n}, about ${F[plan[who.id][0]].p} g.`}
+ if(who&&/train|workout|exercise|gym|recovery/.test(t)){const rd=readiness(who),b=band(rd);return who.child?`${who.name} just needs 60 minutes of active play; we don't set training loads for children.`:`${who.name}'s ${who.whoop?"WHOOP recovery":"readiness"} is ${rd}${who.whoop?"%":""} (${b[1]}). ${b[0]==="g"?"Good day for a harder session — strength or intervals.":b[0]==="y"?"Keep it moderate: zone-2 cardio or technique work.":"Take it easy: walk, stretch and sleep early."}`}
+ if(/sleep/.test(t)){const x=(who?[who]:M).map(m=>`${m.name} ${m.sleep[13]} h`);return `Last night: ${x.join(", ")}. ${who&&who.sleep[13]<6.5?"That's below 7 hours, so keep today's training light.":"Most of the family slept 7 hours or more."}`}
+ if(/step|active|walk/.test(t)){const T=M.filter(m=>m.steps);return `This week the family walked ${fmt(chTotal())} steps (${Math.round(chTotal()/CH_GOAL*100)}% of the challenge). ${T.map(m=>`${m.name} ${Math.round(m.steps.slice(7).reduce((a,b)=>a+b)/7/m.stG*100)}%`).join(", ")} of their own goals.`}
+ if(/order|box|deliver|run out|stock/.test(t)){const lo=KITS.map(k=>[k,runOut(k)]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];return paused?"Your subscription is paused. Resume it in Pantry and orders.":`Next box arrives ${dShort(nextDel)} (${slot}), ${inr(boxTotal().net)}. First to run out: ${F[lo[0]].pk.short} in ${lo[1]} days${lo[1]<Math.round((nextDel-TODAY)/864e5)?" — before the box, so I'd move delivery earlier.":"."}`}
+ if(/allerg|disease|condition|diabet|safe|avoid|cholesterol|anaemi|lactose/.test(t)){const xs=who?[who]:M;return xs.map(x=>{const blk=KITS.filter(k=>fstat(x,k).s==="block").map(k=>F[k].pk.short),gd=KITS.filter(k=>fstat(x,k).s==="good").map(k=>F[k].pk.short);return `${x.name}: ${x.hc.concat(x.ha.map(a=>a+" allergy")).join(", ")||"no conditions"}${blk.length?`; avoid ${blk.join(", ")}`:""}${gd.length?`; good picks ${gd.slice(0,2).join(", ")}`:""}`}).join(". ")+". General guidance only; follow your doctor's advice."}
+ if(/plan|tomorrow/.test(t))return "Tomorrow: "+M.map(m=>`${m.name} — ${F[plan[m.id][0]].pk.short}`).join("; ")+".";
+ return "I can answer about protein, training, sleep, steps, the meal plan and your box. Try “Is Dadi eating enough protein?” or “What should Papa train today?”"}
+V.coach=()=>`<div class="vh"><div><h1>Ask Pulse</h1><p>Answers are computed from the family's synced data. The full build puts a GenAI model behind this, inside dietitian-approved guardrails.</p></div></div>
+ <div class="card"><div id="chat" style="display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding:4px">${chat.map(c=>`<div style="max-width:80%;padding:11px 14px;border-radius:14px;${c[0]?"align-self:flex-end;background:var(--deep);color:#eef4ef":"background:var(--soft)"}">${esc(c[1])}</div>`).join("")}</div>
+ <form id="ask" style="display:flex;gap:8px;margin-top:12px"><input type="text" id="q" placeholder="Ask about the family's nutrition or training" style="flex:1" aria-label="Question"><button class="btn">Ask</button></form>
+ <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">${["Who's short on protein today?","Is Dadi eating enough protein?","What should Papa train today?","How did everyone sleep?","When does the next box arrive?","Plan tomorrow's breakfasts","Which foods should Kiara avoid?","What is good for Dadi's diabetes?"].map(x=>`<button class="btn line" data-ask="${esc(x)}" style="min-height:38px;padding:6px 12px;border-radius:99px">${esc(x)}</button>`).join("")}</div></div>`;
+
+const PROV=[["WHOOP","Recovery, sleep, cycles, workouts, body measurements"],["Google Health API","Steps, exercise sessions, sleep, heart rate (Fitbit, Pixel Watch)"],["Health Connect","Steps and workouts from Android phones and apps"],["Apple Health","Coming in year 2"]];
+V.devices=()=>`<div class="vh"><div><h1>Devices and consent</h1><p>Each member connects their own device and decides what the family admin sees. Every change is written to the consent ledger.</p></div></div>
+ <div class="grid"><div class="card s7"><h3>Connected sources</h3>${M.map((m,i)=>`<div class="row"><div><b>${m.name}</b> <span class="k">${m.rel}, ${m.age}</span><div class="k">${m.dev.length?m.dev.map(d=>`${esc(d.d)} via ${esc(d.p)} · ${d.sc.join(", ")}`).join("<br>"):m.child?"Under 13: parent-logged only by design":"No device connected"}</div></div>${m.child?'<span class="pill">Not allowed</span>':`<button class="btn line" data-conn="${i}" style="min-height:38px;padding:6px 12px">${m.dev.length?"Add source":"Connect"}</button>`}</div>`).join("")}</div>
+ <div class="card s5"><h3>Your data rights</h3>${[["Consent","Separate consent per member, per source, per purpose"],["Children","Verifiable guardian consent; no tracking-based ads to under-18s"],["Storage","Encrypted, hosted in India, kept apart from order data"],["Retention","Raw wearable data deleted after 12 months"],["Rights","Download, correct or erase at any time"]].map(r=>`<div class="row"><b>${r[0]}</b><span class="k" style="text-align:right">${r[1]}</span></div>`).join("")}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn sec" id="export">Copy my data (JSON)</button><button class="btn line" id="erase" style="color:var(--bad)">Request erasure</button></div><div class="k" id="rmsg" style="margin-top:8px"></div></div>
+ <div class="card s12"><h3>What the family admin can see</h3><div class="scroll"><table><tr><th>Member</th>${Object.keys(M[0].vis).map(f=>`<th>${f}</th>`).join("")}</tr>${M.map(m=>`<tr><td><b>${m.name}</b></td>${Object.keys(m.vis).map(f=>`<td><button data-vis="${m.id}|${f}" aria-pressed="${!!m.vis[f]}" class="pill" style="border:1px solid var(--line);min-height:32px;${m.vis[f]?"background:var(--deep);color:#fff":"color:var(--mute)"}">${m.vis[f]?"Visible":"Private"}</button></td>`).join("")}</tr>`).join("")}</table></div></div>
+ <div class="card s12"><h3>Consent ledger, this family</h3><div class="scroll"><table><tr><th>When</th><th>Member</th><th>Change</th><th>Action</th></tr>${ledger.slice(0,10).map(l=>`<tr><td>${l.t}</td><td>${esc(l.who)}</td><td>${esc(l.what)}</td><td><span class="pill ${l.act==="Granted"?"g":l.act==="Withdrawn"?"r":""}">${l.act}</span></td></tr>`).join("")}</table></div></div></div>`;
+function connectModal(i){const m=M[i];$("mbox").innerHTML=`<h3>Connect a source for ${m.name}</h3><p class="k">You'll sign in with the provider. Naturik never sees the password.</p>${PROV.map((p,j)=>`<label class="check"><input type="radio" name="prov" value="${j}" ${j===0?"checked":""} ${j===3?"disabled":""}><span><b>${p[0]}</b><div class="k">${p[1]}</div></span></label>`).join("")}
+ <h4 style="margin:12px 0 4px">Share for these purposes</h4>${["Set daily protein and activity targets","Plan breakfasts and the monthly box","Show my data on the family dashboard"].map((x,j)=>`<label class="check"><input type="checkbox" checked data-purp="${j}"><span>${x}</span></label>`).join("")}${m.minor?'<p class="tag" style="display:block;margin:8px 0">Minor profile: a guardian must approve with an OTP.</p>':""}
+ <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button class="btn line" id="mCancel">Cancel</button><button class="btn" id="mOk">Continue to sign-in</button></div>`;$("modal").classList.add("on");
+ $("mCancel").onclick=()=>$("modal").classList.remove("on");
+ $("mOk").onclick=()=>{const j=+document.querySelector("input[name=prov]:checked").value,p=PROV[j];$("mbox").innerHTML=`<h3><span class="spin">↻</span> Waiting for ${p[0]}…</h3><p class="k">OAuth authorisation in a secure browser window (simulated).</p>`;
+  setTimeout(()=>{if(!m.dev.some(d=>d.p===p[0]))m.dev.push({p:p[0],d:p[0]==="WHOOP"?"WHOOP 5.0":"Phone",sc:p[1].split(", ").slice(0,3)});addLedger(m.name,`${p[0]} connected for targets, planning, dashboard`,"Granted");log(`OAuth token stored (encrypted) · ${p[0]} → ${m.name}`);log(`Consent ledger: grant recorded for ${m.name}`);$("modal").classList.remove("on");chips();render()},1200)}}
+
+V.health=()=>{const m=M[sel];const foods=KITS.concat(Object.keys(F).filter(k=>!F[k].pk));const st=k=>fstat(m,k);
+ const good=foods.filter(k=>st(k).s==="good"),lim=foods.filter(k=>st(k).s==="limit"),blk=foods.filter(k=>st(k).s==="block");
+ const nCond=M.reduce((s,x)=>s+x.hc.length,0),nAl=M.reduce((s,x)=>s+x.ha.length,0),nBlk=M.reduce((s,x)=>s+KITS.filter(k=>fstat(x,k).s==="block").length,0);
+ const best=KITS.filter(k=>!["block","diet"].includes(st(k).s)).sort((a,b)=>score(m,b)-score(m,a)).slice(0,3);const tm=plan[m.id][0],tms=st(tm);
+ const cell=(x,k)=>{const f=fstat(x,k);const c=f.s==="diet"?"transparent":f.s==="block"?"#c9543f":f.s==="limit"?"#e3a13a":f.s==="good"?"#2f9e6e":"var(--soft)";return `<td style="padding:3px"><button data-why="${esc(x.name+" · "+F[k].n+": "+f.w)}" aria-label="${esc(x.name+", "+F[k].n+": "+f.w)}" style="width:100%;min-height:30px;border:0;border-radius:6px;background:${c};color:${f.s==="ok"||f.s==="diet"?"var(--mute)":"#fff"};font-weight:700">${f.s==="diet"?"–":f.s==="block"?"✕":f.s==="limit"?"!":f.s==="good"?"✓":"·"}</button></td>`};
+ return mrail()+`<div class="vh"><div><h1>Health conditions and allergies</h1><p>Conditions and allergies, entered by the family or from a doctor's report, shape every target, plan and box. Allergens are hard-blocked everywhere in the app.</p></div></div>
+ <div class="grid">${[["Conditions tracked",nCond,"across "+M.filter(x=>x.hc.length).length+" members"],["Allergies (hard blocks)",nAl,M.filter(x=>x.ha.length).map(x=>x.name+": "+x.ha.join(", ")).join("; ")||"None"],["Kit options blocked",nBlk,"member × kit pairs removed"],["Unsafe items stopped",blockedCount,"attempts caught at meal logging"]].map(k=>`<div class="card s3"><div class="k">${k[0]}</div><div class="big">${k[1]}</div><div class="k">${esc(k[2])}</div></div>`).join("")}
+ <div class="card s12"><h3>Family health profile</h3><div class="scroll"><table><tr><th>Member</th><th>Conditions</th><th>Allergies and intolerances</th><th>Nutrient focus</th><th>Source</th><th>Consent</th></tr>${M.map(x=>`<tr><td><b>${x.name}</b><div class="k">${x.rel}, ${x.age}</div></td><td>${x.hc.map(c=>`<span class="pill y" style="margin:2px">${esc(c)}</span>`).join("")||'<span class="k">None recorded</span>'}</td><td>${x.ha.map(a=>`<span class="pill r" style="margin:2px">${esc(a)}</span>`).join("")||'<span class="k">None recorded</span>'}${x.hsev?`<div class="k">${esc(x.hsev)}</div>`:""}</td><td class="k">${esc([...new Set(x.hc.flatMap(c=>COND[c].focus))].slice(0,3).join(" · ")||"General balance")}</td><td class="k">${esc(x.hsrc)}</td><td><span class="pill g">${x.minor?"Guardian":"Explicit"}</span></td></tr>`).join("")}</table></div></div>
+ <div class="card s7"><h3>Food safety map</h3><div class="scroll"><table style="min-width:520px"><tr><th>Food</th>${M.map(x=>`<th style="text-align:center">${x.name}</th>`).join("")}</tr>${foods.map(k=>`<tr><td style="font-size:13px">${esc(F[k].pk?F[k].pk.short:F[k].n)}${F[k].pk?'<span class="tag">Naturik</span>':""}</td>${M.map(x=>cell(x,k)).join("")}</tr>`).join("")}</table></div>
+  <div class="legend" style="margin-top:10px"><span><i style="background:#2f9e6e"></i>Recommended</span><span><i style="background:#e3a13a"></i>Limit</span><span><i style="background:#c9543f"></i>Avoid / allergy</span><span><i style="background:var(--soft)"></i>No restriction</span><span>– Not in their diet</span></div><div id="hwhy" class="k" style="margin-top:8px" role="status">${esc(hWhy||"Tap a cell to see why.")}</div></div>
+ <div class="card s5"><h3>${m.name}: what to eat</h3>${m.hc.map(c=>`<div class="row" style="display:block"><b>${esc(c)}</b><div class="k">${esc(COND[c].why)}</div></div>`).join("")}${m.ha.length?`<div class="row" style="display:block"><b class="r">Allergy: ${esc(m.ha.join(", "))}</b><div class="k">Every product with this allergen is removed from plans, boxes and suggestions. Ingredient labels are checked at each box.</div></div>`:""}
+  <div class="row" style="display:block"><div class="k" style="margin-bottom:4px">Eat more</div>${good.map(k=>`<span class="pill g" style="margin:2px">${esc(F[k].pk?F[k].pk.short:F[k].n)}</span>`).join("")||'<span class="k">No specific additions</span>'}</div>
+  <div class="row" style="display:block"><div class="k" style="margin-bottom:4px">Limit</div>${lim.map(k=>`<span class="pill y" style="margin:2px">${esc(F[k].pk?F[k].pk.short:F[k].n)}</span>`).join("")||'<span class="k">Nothing to limit</span>'}</div>
+  <div class="row" style="display:block"><div class="k" style="margin-bottom:4px">Avoid</div>${blk.map(k=>`<span class="pill r" style="margin:2px">${esc(F[k].pk?F[k].pk.short:F[k].n)}</span>`).join("")||'<span class="k">Nothing to avoid</span>'}</div>
+  <div class="row" style="display:block"><div class="k" style="margin-bottom:4px">Best Naturik kits for ${m.name}</div>${best.map(k=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0"><span>${esc(F[k].pk.short)}</span><span class="pill ${st(k).s==="good"?"g":st(k).s==="limit"?"y":""}">${F[k].p} g · ${esc(st(k).s==="good"?"Recommended":st(k).s==="limit"?"Limit":"Safe")}</span></div>`).join("")}</div>
+  <div class="row"><span>Tomorrow's breakfast: <b>${esc(F[tm].pk.short)}</b></span><span class="pill ${tms.s==="limit"?"y":"g"}">${tms.s==="limit"?"Check":"Safe"}</span></div></div>
+ <div class="card s12"><h3>Update ${m.name}'s health profile</h3><form id="hForm" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select id="hType" aria-label="Type"><option value="c">Condition</option><option value="a">Allergy</option></select><select id="hVal" aria-label="Value" style="min-width:220px">${Object.keys(COND).map(c=>`<option>${c}</option>`).join("")}</select><button class="btn">Add with consent</button></form>
+  <div style="margin-top:10px">${m.hc.map(c=>`<span class="pill y" style="margin:3px">${esc(c)} <button data-hrm="c|${esc(c)}" aria-label="Remove ${esc(c)}" style="border:0;background:none;padding:0 0 0 4px;color:var(--bad)">×</button></span>`).join("")}${m.ha.map(a=>`<span class="pill r" style="margin:3px">${esc(a)} <button data-hrm="a|${esc(a)}" aria-label="Remove ${esc(a)}" style="border:0;background:none;padding:0 0 0 4px;color:var(--bad)">×</button></span>`).join("")}</div>
+  <p class="k">Health conditions are special-care data: stored encrypted, never shared with HQ or advertisers, and used only for food guidance. Suggestions are general food guidance reviewed by a dietitian, not medical advice; follow your doctor's plan.</p></div></div>
+ <p class="sample">Sample family health data. Allergen content of Naturik products is illustrative; the full build reads it from verified product labels.</p>`};
+/* ---------------- HQ console ---------------- */
+const CITY={"All cities":1,"Delhi NCR":0.59,"Bengaluru":0.41};let city="All cities",pushed=null;
+const WEEKS=[...Array(8)].map((_,i)=>"W"+(i+1));
+const FC={hp:[2100,2180,2260,2350,2420,2500,2610,2700],ww:[820,860,880,910,950,980,1010,1050],kid:[610,640,650,690,720,740,770,800],sat:[450,460,480,500,510,530,550,560],sm:[900,940,980,1010,1060,1100,1150,1190],ragi:[700,720,760,790,810,850,880,910],pan:[380,400,420,430,450,470,490,500]};
+V.hq=()=>`<div class="vh"><div><h1>Pilot overview: 512 families after 10 weeks</h1><p>Aggregated, de-identified metrics. HQ never sees an individual's health data.</p></div></div>
+ <div class="grid">${[["Paying families","512","Target 500 by month 3"],["Monthly recurring revenue",inr(512*3080),"₹3,080 per family"],["90-day retention","64%","Gate ≥ 50%"],["Weekly active members","74%","Gate ≥ 60%"]].map(k=>`<div class="card s3"><div class="k">${k[0]}</div><div class="big">${k[1]}</div><div class="k">${k[2]}</div></div>`).join("")}
+ <div class="card s6"><h3>Retention by monthly cohort (% still subscribed)</h3>${fig("hR",230)}<div class="legend"><span><i style="background:#0f3b33"></i>Feb cohort</span><span><i style="background:#e3a13a"></i>Mar cohort</span><span><i style="background:#2f9e6e"></i>Apr cohort</span></div></div>
+ <div class="card s6"><h3>Member-days at 90%+ of protein target</h3>${fig("hP",230)}<p class="k">Up from 41% in week 1: the main health outcome of the pilot.</p></div>
+ <div class="card s12"><h3>Stock-out days, kit × week</h3><div class="scroll"><table><tr><th>Kit</th>${WEEKS.map(w=>`<th class="n">${w}</th>`).join("")}</tr>${["hp","ww","kid","sm"].map((k,i)=>`<tr><td>${F[k].pk.short}</td>${WEEKS.map((w,j)=>{const v=j<3?[4,2,1,0][i]+(2-j>0?2-j:0):0;return `<td class="n"><span class="pill ${v?"r":"g"}">${v}</span></td>`}).join("")}</tr>`).join("")}</table></div><p class="k">Stock-outs stopped from week 4, once subscription forecasts fed production planning.</p></div></div>
+ <p class="sample">Simulated pilot data for demonstration.</p>`;
+V.hq.draw=()=>{lineChart("hR",[{n:"Feb",c:"#0f3b33",v:[100,84,72,66,64,62]},{n:"Mar",c:"#e3a13a",v:[100,86,75,68,65,null]},{n:"Apr",c:"#2f9e6e",v:[100,88,77,null,null,null]}],{labels:["M1","M2","M3","M4","M5","M6"],max:100,min:40,refs:[{v:50,l:"Gate 50%",c:"#c9543f"}],fmt:v=>Math.round(v)+"%"});
+ lineChart("hP",[{n:"Goal days",c:"#2f9e6e",v:[41,44,47,51,53,56,58,60,62,63]}],{labels:["W1","W2","W3","W4","W5","W6","W7","W8","W9","W10"],min:30,max:70,fmt:v=>Math.round(v)+"%"})};
+V.forecast=()=>{const f=CITY[city];const packs=k=>FC[k].map(v=>Math.ceil(v*f/F[k].pk.sv));return `<div class="vh"><div><h1>Demand forecast to ERP</h1><p>Servings planned in every family's meal plan, plus forecast new sign-ups, become packs and production batches for the next 8 weeks.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><select id="city" aria-label="City">${Object.keys(CITY).map(c=>`<option ${c===city?"selected":""}>${c}</option>`).join("")}</select><button class="btn" id="push">Push plan to ERP</button></div></div>
+ <div class="grid"><div class="card s8"><h3>Packs needed per week, ${esc(city)}</h3>${fig("fF",260)}<div class="legend">${Object.keys(FC).map((k,i)=>`<span><i style="background:${PC[i]}"></i>${esc(F[k].pk.short)}</span>`).join("")}</div></div>
+ <div class="card dk s4"><div class="k">Next 8 weeks</div><div class="big">${fmt(Object.keys(FC).reduce((s,k)=>s+packs(k).reduce((a,b)=>a+b),0))} packs</div><div class="k">${fmt(Object.keys(FC).reduce((s,k)=>s+FC[k].reduce((a,b)=>a+b)*f,0))} servings · forecast error last 4 weeks: 6.8% (MAPE)</div>
+  <div class="row" style="border-color:rgba(255,255,255,.12)"><span>Status</span><b>${pushed?"Sent "+pushed:"Draft"}</b></div><p class="k">The ERP receives packs by kit, week and warehouse; it plans batches and raw-material purchases.</p></div>
+ <div class="card s12"><h3>Production plan by kit</h3><div class="scroll"><table><tr><th>Kit</th>${WEEKS.map(w=>`<th class="n">${w}</th>`).join("")}<th class="n">Total packs</th><th class="n">Batches (500)</th></tr>${Object.keys(FC).map(k=>{const p=packs(k),t=p.reduce((a,b)=>a+b);return `<tr><td>${esc(F[k].pk.short)}</td>${p.map(v=>`<td class="n">${fmt(v)}</td>`).join("")}<td class="n"><b>${fmt(t)}</b></td><td class="n">${Math.ceil(t/500)}</td></tr>`}).join("")}</table></div></div></div>`};
+V.forecast.draw=()=>{const f=CITY[city];barChart("fF",WEEKS.map((w,i)=>({l:w,v:Object.keys(FC).map(k=>Math.ceil(FC[k][i]*f/F[k].pk.sv))})),{stack:1,cols:PC,names:Object.keys(FC).map(k=>F[k].pk.short)})};
+const PAY={whoop:{t:"1 · WHOOP webhook in",j:{type:"recovery.updated",user_id:"wh_88213",id:"a1f3…",trace_id:"7c2e…"},n:"WHOOP sends a signed event; Pulse then calls GET /v2/recovery for the score."},
+ norm:{t:"2 · Normalised record",j:{member:"fam_1042.m1",source:"whoop",date:dShort(TODAY),recovery_pct:68,hrv_ms:48,rhr_bpm:58,day_strain:13.4,sleep_h:7.2,consent_ref:"cl_5521"},n:"The aggregator maps every provider to one schema; stored encrypted in the India-region health store."},
+ rec:{t:"3 · Engine output",j:{member:"fam_1042.m1",protein_target_g:102,eaten_g:58,gap_g:44,breakfast:"High Protein Kit",movement:"strength",explain:["0.8 base","+0.3 activity","+0.2 goal"]},n:"Rules engine plus guardrails; the GenAI coach reads this, not raw health data."},
+ ord:{t:"4 · Order to store and ERP",j:{order:"NP-41207",family:"fam_1042",lines:[{sku:"NK-HP21",qty:2},{sku:"NK-WW21",qty:1},{sku:"NK-KID21",qty:1}],deliver_by:dShort(nextDel),health_data:"none"},n:"Only SKUs and dates cross into commerce systems; no health data leaves the platform."}};
+let payK="whoop";
+V.pipeline=()=>`<div class="vh"><div><h1>Data pipeline</h1><p>Events per day across the pilot, from devices to orders. Click a stage to inspect a sample payload.</p></div></div>
+ <div class="grid">${[["whoop","WHOOP webhooks","1,840"],["norm","Records normalised","9,010"],["rec","Recommendations","2,560"],["ord","Orders and forecasts","74"]].map((s,i)=>`<button class="card s3" data-pay="${s[0]}" style="text-align:left;cursor:pointer;${payK===s[0]?"border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset":""}"><div class="k">Stage ${i+1}</div><div class="big">${s[2]}</div><div><b>${s[1]}</b></div><div class="k">${["+ 4,210 Google Health API pulls, 2,960 Health Connect uploads","Aggregator → one schema, encrypted","Targets, kit picks, movement plans","Store, ERP and 3PL hand-offs"][i]}</div></button>`).join("")}
+ <div class="card s7"><h3>${PAY[payK].t}</h3><pre style="background:var(--soft);padding:14px;border-radius:12px;font-size:13px;overflow:auto;margin:0">${esc(JSON.stringify(PAY[payK].j,null,2))}</pre><p class="k">${PAY[payK].n}</p></div>
+ <div class="card s5"><h3>Pipeline health</h3>${[["Sync success rate","99.2%","g"],["Median WHOOP-to-dashboard delay","38 s","g"],["Health Connect uploads delayed > 4 h","3.1%","y"],["LLM answers blocked by guardrails","0.6%","g"],["Failed orders to ERP (retried)","0","g"]].map(r=>`<div class="row"><span>${r[0]}</span><span class="pill ${r[2]}">${r[1]}</span></div>`).join("")}</div></div>`;
+V.privacy=()=>`<div class="vh"><div><h1>Consent ledger and privacy operations</h1><p>DPDP readiness for the pilot: consent, data-subject requests, breaches and access.</p></div></div>
+ <div class="grid">${[["Active consents","2,190","across 1,734 members"],["Withdrawals, 30 days","41","1.9% of consents"],["Erasure requests","6","all closed within 30 days"],["Reportable incidents","0","Gate: zero"]].map(k=>`<div class="card s3"><div class="k">${k[0]}</div><div class="big">${k[1]}</div><div class="k">${k[2]}</div></div>`).join("")}
+ <div class="card s6"><h3>Consents by purpose</h3>${[["Targets and recommendations",1734],["Family dashboard visibility",1402],["Meal planning and box",1688],["Product research (opt-in, de-identified)",512]].map(r=>`<div class="row"><span>${r[0]}</span><span style="flex:1;max-width:200px"><span class="bar" style="display:block;margin:0"><i style="width:${r[1]/1734*100}%"></i></span></span><b>${fmt(r[1])}</b></div>`).join("")}</div>
+ <div class="card s6"><h3>Who can access health data</h3>${[["Member and granted family admin","Own family only"],["Dietitian on escalation","Time-boxed, logged"],["Engineering on-call","Break-glass, logged, reviewed weekly"],["HQ, marketing, sales","No access: aggregates only"]].map(r=>`<div class="row"><b>${r[0]}</b><span class="k" style="text-align:right">${r[1]}</span></div>`).join("")}</div>
+ <div class="card s12"><h3>Recent ledger entries (this family, from the app)</h3><div class="scroll"><table><tr><th>When</th><th>Member</th><th>Change</th><th>Action</th></tr>${ledger.slice(0,8).map(l=>`<tr><td>${l.t}</td><td>${esc(l.who)}</td><td>${esc(l.what)}</td><td><span class="pill ${l.act==="Granted"?"g":l.act==="Withdrawn"?"r":""}">${l.act}</span></td></tr>`).join("")}</table></div></div></div>`;
+
+/* ---------------- render and events ---------------- */
+let shown="";
+function render(){const v=$("view"),top=v.scrollTop,r=v.querySelector(".mrail"),left=r?r.scrollLeft:null;side();tabs();v.innerHTML=V[view]();fitTables();bell();bindView();
+ const r2=v.querySelector(".mrail");if(r2){if(left!=null&&shown===view)r2.scrollLeft=left;else{const b=r2.querySelector("[aria-pressed=true]");r2.scrollLeft=b.offsetLeft-r2.offsetLeft}}
+ v.scrollTop=shown===view?top:0;shown=view;requestAnimationFrame(draw)}
+function draw(){if(V[view].draw)V[view].draw()}
+const ro=new ResizeObserver(()=>draw());ro.observe($("view"));
+function go(v){view=v;shown="";render();$("sheet").classList.remove("on");$("drawer").classList.remove("on")}
+function bindView(){const am=$("addMeal");if(am)am.onsubmit=e=>{e.preventDefault();const m=M[sel],k=$("amFood").value,fs=fstat(m,k);if(fs.s==="block"||fs.s==="diet"){blockedCount++;$("amMsg").innerHTML=`<span class="pill r">Not logged</span> ${esc(F[k].n)}: ${esc(fs.w)}. Try ${esc(F[KITS.filter(x=>fstat(m,x).s==="good")[0]||"sprouts"].n)} instead.`;log(`Allergy guard blocked ${F[k].n} for ${m.name}`);return}m.meals[$("amMeal").value].push(k);if(fs.s==="limit")log(`Logged with caution for ${m.name}: ${fs.w}`);m.pro[13]=todayP(m);log(`Meal logged for ${m.name} → engine recalculated gap`);render()};
+ const ph=$("photo");if(ph)ph.onclick=()=>{const m=M[sel];ph.innerHTML='<span class="spin">↻</span> Reading photo…';setTimeout(()=>{const k=m.diet==="veg"?"paneer":"egg";m.meals.Dinner.push(k,"roti");m.pro[13]=todayP(m);log(`Photo meal recognised: ${F[k].n} + roti (confidence 0.87) → ${m.name}`);render()},1100)};
+ ["nW","nA","nG","nD"].forEach(id=>{const el=$(id);if(el)el.onchange=()=>{const m=M[sel];m.w=+$("nW").value||m.w;if(m.age>=18){m.act=$("nA").value;m.goal=$("nG").value}m.diet=$("nD").value;log(`Profile updated for ${m.name} → new target ${target(m).t} g`);render()}});
+ const rp=$("replan");if(rp)rp.onclick=()=>{autoPlan();log("Meal plan regenerated from last 6 days' protein gaps");render()};
+ const sl=$("slot");if(sl)sl.onchange=()=>{slot=sl.value;log(`Delivery slot changed → 3PL booking updated (${slot})`);render()};
+ const au=$("auto");if(au)au.onchange=()=>{auto=au.checked;log(`Auto-replenish ${auto?"on":"off"}`);render()};
+ const sk=$("skip");if(sk)sk.onclick=()=>{nextDel=new Date(nextDel);nextDel.setDate(nextDel.getDate()+30);log(`Box skipped → next delivery ${dShort(nextDel)}; ERP demand adjusted`);render()};
+ const pa=$("pause");if(pa)pa.onclick=()=>{paused=!paused;log(paused?"Subscription paused → removed from ERP forecast":"Subscription resumed");render()};
+ const cf=$("confirm");if(cf)cf.onclick=()=>{const id="NP-"+(41207+orders.length);orders.unshift({id,d:dShort(nextDel),s:"Scheduled",a:boxTotal().net});log(`${id} → store order API → ERP reservation → 3PL slot ${slot}`);render()};
+ const ak=$("ask");if(ak)ak.onsubmit=e=>{e.preventDefault();const q=$("q").value.trim();if(q)ask(q)};
+ const ex=$("export");if(ex)ex.onclick=()=>{const d=JSON.stringify({family:"Sharma",members:M.map(m=>({name:m.name,age:m.age,target_g:target(m).t,steps_14d:m.steps,protein_14d:m.pro}))});navigator.clipboard?.writeText(d).then(()=>$("rmsg").textContent="Copied your data as JSON.",()=>$("rmsg").textContent="Copy blocked here; the full app downloads a file.");log("Data access request fulfilled (export)")};
+ const er=$("erase");if(er)er.onclick=()=>{addLedger("Rajesh","Erasure request: all wearable data","Requested");$("rmsg").textContent="Erasure request logged. Completed within 30 days with confirmation.";log("Erasure request → consent ledger → deletion job queued");render()};
+ const ci=$("city");if(ci)ci.onchange=()=>{city=ci.value;render()};
+ const pu=$("push");if(pu)pu.onclick=()=>{pushed=now()+" today";log(`8-week production plan (${city}) → ERP: ${Object.keys(FC).length} kits, batches created`);render()};
+ const nc=$("newCh");if(nc)nc.onclick=()=>{log("Challenge invite sent to 4 members via WhatsApp");nc.textContent="Invites sent ✓"};
+ const ch=$("chat");if(ch)ch.scrollTop=1e5;
+ const ht=$("hType");if(ht)ht.onchange=()=>{$("hVal").innerHTML=(ht.value==="c"?Object.keys(COND):ALLERGENS).map(x=>`<option>${x}</option>`).join("")};
+ const hf=$("hForm");if(hf)hf.onsubmit=e=>{e.preventDefault();const m=M[sel],t=$("hType").value,v=$("hVal").value,arr=t==="c"?m.hc:m.ha;if(!arr.includes(v)){arr.push(v);addLedger(m.name,`${t==="c"?"Condition":"Allergy"} added: ${v} (special-care data)`,"Granted");log(`Health profile updated for ${m.name} → plans re-checked for ${v}`);autoPlan()}render()}}
+function ask(q){chat.push([1,q]);render();setTimeout(()=>{chat.push([0,answer(q)]);log("Coach answered from family data (guardrails passed)");render()},350)}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+ if(b.id==="more")$("sheet").classList.add("on");
+ if(d.nav)go(d.nav);
+ if(d.sel!=null){sel=+d.sel;render()}
+ if(d.open!=null){sel=+d.open;go("member")}
+ if(d.rm){const [ml,j]=d.rm.split("|");const m=M[sel];m.meals[ml].splice(+j,1);m.pro[13]=todayP(m);render()}
+ if(d.done!=null){const m=M[sel];m.done[d.done]=!m.done[d.done];if(m.done[d.done])log(`${m.name} completed a movement task`);render()}
+ if(d.q){const [k,v]=d.q.split("|");box[k]=Math.max(0,box[k]+ +v);render()}
+ if(d.vis){const [id,f]=d.vis.split("|"),m=M.find(x=>x.id===id);m.vis[f]^=1;addLedger(m.name,`${f} ${m.vis[f]?"shared with":"hidden from"} family admin`,m.vis[f]?"Granted":"Withdrawn");log(`Visibility change by ${m.name} → ledger`);render()}
+ if(d.conn!=null)connectModal(+d.conn);
+ if(d.ask)ask(d.ask);
+ if(d.pay){payK=d.pay;render()}
+ if(d.why){hWhy=d.why;const h=$("hwhy");if(h)h.textContent=hWhy}
+ if(d.hrm){const [t,v]=d.hrm.split("|"),m=M[sel],arr=t==="c"?m.hc:m.ha;const i=arr.indexOf(v);if(i>-1)arr.splice(i,1);addLedger(m.name,`${t==="c"?"Condition":"Allergy"} removed: ${v}`,"Withdrawn");log(`Health profile change for ${m.name} → plans re-checked`);autoPlan();render()}});
+document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.plan){const [id,dd]=t.dataset.plan.split("|");plan[id][+dd]=t.value;log(`Plan changed for ${M.find(m=>m.id===id).name} → pantry forecast updated`);render()}});
+$("m-fam").onclick=()=>{mode="fam";$("m-fam").setAttribute("aria-pressed",true);$("m-hq").setAttribute("aria-pressed",false);go("home")};
+$("m-hq").onclick=()=>{mode="hq";$("m-hq").setAttribute("aria-pressed",true);$("m-fam").setAttribute("aria-pressed",false);go("hq")};
+$("bell").onclick=()=>{bell();$("drawer").classList.toggle("on");const c=$("closeD");if(c)c.onclick=()=>$("drawer").classList.remove("on")};
+$("drawer").addEventListener("click",e=>{if(e.target.id==="closeD")$("drawer").classList.remove("on")});
+$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")$("sheet").classList.remove("on")});
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("on")});
+$("sync").onclick=()=>{const b=$("sync");b.innerHTML='<span class="spin">↻</span> Syncing…';setTimeout(()=>{M.forEach(m=>{if(m.steps)m.steps[13]+=Math.round(150+rnd()*450)});log("WHOOP webhook recovery.updated → Rajesh");log("Google Health API pull → Meera, Kamla");log("Health Connect upload → Aarav");b.textContent="↻ Sync now";render()},1100)};
+M.forEach(m=>m.dev.forEach(d=>addLedger(m.name,`${d.p} connected for targets, planning, dashboard`,"Granted")));addLedger("Kiara","Guardian consent (Meera) for parent-logged profile","Granted");
+chat.push([0,"Namaste! I've synced today's data from 3 sources for 5 family members. Ask me anything about the family's food or training."]);
+chips();render();log("Morning sync: 3 sources, 5 profiles");log("Nutrition engine: targets computed (ICMR-NIN based)");log("Pantry forecast refreshed from next week's plan");
+}
+</script>
+</body>
+</html>
